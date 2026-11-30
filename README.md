@@ -40,11 +40,11 @@ This project demonstrates practical skills relevant to Network Operations Center
 - SSH management access restrictions
 - IPv4 NAT/PAT configuration and troubleshooting
 - Dual-stack IPv4/IPv6 addressing and connectivity
-- IPv4/IPv6 routing redundancy and failover verification
+- IPv4/IPv6 routed-link redundancy and failover verification
 
 ### Linux Networking & Services
 
-- IPv4 and IPv6 configuration
+- Dual-stack IPv4/IPv6 configuration
 - Network interface management
 - Routing and gateway configuration
 - DNS resolution and troubleshooting
@@ -65,12 +65,13 @@ This project demonstrates practical skills relevant to Network Operations Center
 - SSH traffic and authentication-log correlation
 - Wireshark capture and display filters
 - Live packet capture using tcpdump
+- Correlation of Linux system behavior with network packet evidence
 
 ## Network Architecture
 
 ### Linux Environment
 
-Two Ubuntu Server virtual machines configured for network connectivity, remote administration, network services, security hardening, and packet-level troubleshooting.
+Two Ubuntu Server virtual machines configured for dual-stack network connectivity, remote administration, network services, security hardening, and packet-level troubleshooting using Wireshark and tcpdump.
 
 ### Cisco Environment
 
@@ -82,9 +83,9 @@ The Linux and Cisco environments operate independently and demonstrate complemen
 
 | Project | Focus |
 | --- | --- |
-| Linux Networking | Network services, connectivity, security, and troubleshooting |
-| Cisco Routing & Switching | Enterprise network configuration and incident resolution |
-| Wireshark Packet Analysis | Traffic inspection and protocol-level diagnostics |
+| Linux Networking | Dual-stack network deployment, network services, and security configuration |
+| Cisco Routing & Switching | Enterprise network configuration and structured incident troubleshooting |
+| Linux & Wireshark Troubleshooting | Linux system diagnostics, packet analysis, and incident resolution |
 
 ## Troubleshooting Methodology
 
@@ -103,16 +104,16 @@ Documented troubleshooting incidents follow a structured workflow:
 
 ### Completed
 
-- 6 guided Cisco troubleshooting incidents
-- 1 documented guided Linux troubleshooting incident
-- 6 additional guided Linux and Wireshark troubleshooting scenarios
+- 6 guided Cisco Packet Tracer troubleshooting incidents
+- 6 guided Linux and Wireshark troubleshooting incidents
 - 7 foundational packet capture exercises
 
-### In Progress and Planned
+### Planned Independent Troubleshooting
 
-- Remaining 5 guided Linux troubleshooting incidents
-- 6 independent Linux troubleshooting tickets
-- 6 independent Cisco troubleshooting tickets
+- 6 independent Cisco Packet Tracer troubleshooting tickets
+- 6 independent Linux and Wireshark troubleshooting tickets
+
+Independent troubleshooting assessments will reinforce diagnostic reasoning, root cause identification, corrective actions, and service restoration without step-by-step guidance.
 
 Individual incident reports document symptoms, diagnostic commands, technical findings, root causes, corrective actions, and verification results.
 
@@ -131,14 +132,13 @@ Supporting materials are being organized for publication and include:
 
 | Component | Status |
 | --- | --- |
-| Linux network infrastructure | Completed |
-| Cisco network infrastructure | Completed |
-| Guided Cisco troubleshooting | Completed |
-| Guided Linux troubleshooting | In Progress |
+| Linux dual-stack network infrastructure | Completed |
+| Cisco dual-stack network infrastructure | Completed |
 | Foundational packet analysis | Completed |
-| Guided Wireshark troubleshooting | Completed |
-| Independent Linux troubleshooting | Planned |
+| Guided Cisco troubleshooting | Completed |
+| Guided Linux and Wireshark troubleshooting | Completed |
 | Independent Cisco troubleshooting | Planned |
+| Independent Linux and Wireshark troubleshooting | Planned |
 | Network monitoring extensions | Planned |
 
 ## Future Development
