@@ -30,14 +30,17 @@ This project demonstrates practical skills relevant to Network Operations Center
 - VLAN configuration and network segmentation
 - 802.1Q trunking and native VLAN configuration
 - Inter-VLAN routing
-- OSPFv2 dynamic routing
+- Single-area OSPFv2 dynamic routing
+- Static and floating static routing
 - Rapid PVST+
 - LACP EtherChannel
 - DHCP configuration
 - Access Control Lists (ACLs)
-- NAT and PAT
-- IPv4 and IPv6 connectivity
-- Network redundancy and failover verification
+- Switch port security
+- SSH management access restrictions
+- IPv4 NAT/PAT configuration and troubleshooting
+- Dual-stack IPv4/IPv6 addressing and connectivity
+- IPv4/IPv6 routing redundancy and failover verification
 
 ### Linux Networking & Services
 
