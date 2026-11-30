@@ -1,9 +1,13 @@
-
 # Network Infrastructure & Troubleshooting
 
 ## Project Overview
 
-A hands-on IT infrastructure homelab focused on network deployment, configuration, diagnostics, packet analysis, and structured incident troubleshooting across Linux and Cisco environments.
+A hands-on IT infrastructure homelab focused on network deployment, configuration, diagnostics, packet analysis, and structured incident troubleshooting.
+
+The project consists of two complementary environments:
+
+- **Linux:** Ubuntu Server virtual machines running in Oracle VirtualBox.
+- **Cisco:** Simulated enterprise network infrastructure built using Cisco Packet Tracer.
 
 This project demonstrates practical skills relevant to Network Operations Center (NOC), technical support, and IT infrastructure roles.
 
@@ -33,6 +37,7 @@ This project demonstrates practical skills relevant to Network Operations Center
 - Access Control Lists (ACLs)
 - NAT and PAT
 - IPv4 and IPv6 connectivity
+- Network redundancy and failover verification
 
 ### Linux Networking & Services
 
@@ -45,6 +50,7 @@ This project demonstrates practical skills relevant to Network Operations Center
 - Firewall configuration and troubleshooting
 - MTU and connectivity diagnostics
 - Service, process, and log analysis
+- System security hardening and patch management
 
 ### Packet Analysis & Network Diagnostics
 
@@ -59,19 +65,27 @@ This project demonstrates practical skills relevant to Network Operations Center
 
 ## Network Architecture
 
-Network topology diagrams, device configurations, addressing schemes, and infrastructure documentation will be available in the corresponding project directories.
+### Linux Environment
+
+Two Ubuntu Server virtual machines configured for network connectivity, remote administration, network services, security hardening, and packet-level troubleshooting.
+
+### Cisco Environment
+
+A simulated enterprise network consisting of core and access switches, edge and ISP routers, segmented VLANs, internal services, and external network resources.
+
+The Linux and Cisco environments operate independently and demonstrate complementary infrastructure and troubleshooting skills.
 
 ## Project Directory
 
 | Project | Focus |
 | --- | --- |
-| Linux Networking | Network services, connectivity, and troubleshooting |
-| Cisco Routing & Switching | Network infrastructure configuration and incident resolution |
+| Linux Networking | Network services, connectivity, security, and troubleshooting |
+| Cisco Routing & Switching | Enterprise network configuration and incident resolution |
 | Wireshark Packet Analysis | Traffic inspection and protocol-level diagnostics |
 
 ## Troubleshooting Methodology
 
-Each documented troubleshooting incident follows a structured workflow:
+Documented troubleshooting incidents follow a structured workflow:
 
 1. Identify and reproduce the reported issue.
 2. Establish the scope and impact.
@@ -84,36 +98,56 @@ Each documented troubleshooting incident follows a structured workflow:
 
 ## Troubleshooting Portfolio
 
+### Completed
+
 - 6 guided Cisco troubleshooting incidents
-- 5 guided Linux troubleshooting incidents
-- 6 additional Linux and Wireshark troubleshooting scenarios
+- 1 documented guided Linux troubleshooting incident
+- 6 additional guided Linux and Wireshark troubleshooting scenarios
 - 7 foundational packet capture exercises
-- 121 numbered Linux and Wireshark evidence screenshots across two collections
+
+### In Progress and Planned
+
+- Remaining 5 guided Linux troubleshooting incidents
+- 6 independent Linux troubleshooting tickets
+- 6 independent Cisco troubleshooting tickets
 
 Individual incident reports document symptoms, diagnostic commands, technical findings, root causes, corrective actions, and verification results.
 
 ## Technical Evidence
 
-Supporting project materials include:
+Supporting materials are being organized for publication and include:
 
 - Network topology diagrams
-- Sanitized configuration files
+- Sanitized configuration documentation
 - Command-line outputs
-- Packet captures
-- Troubleshooting screenshots
+- Packet capture evidence
+- Numbered troubleshooting screenshots
 - Technical incident reports
 
 ## Project Status
 
-- Network infrastructure deployment: Completed
-- Guided Cisco troubleshooting: Completed
-- Guided Linux troubleshooting: Completed
-- Guided Wireshark troubleshooting: Completed
-- Independent troubleshooting assessment: Planned
+| Component | Status |
+| --- | --- |
+| Linux network infrastructure | Completed |
+| Cisco network infrastructure | Completed |
+| Guided Cisco troubleshooting | Completed |
+| Guided Linux troubleshooting | In Progress |
+| Foundational packet analysis | Completed |
+| Guided Wireshark troubleshooting | Completed |
+| Independent Linux troubleshooting | Planned |
+| Independent Cisco troubleshooting | Planned |
+| Network monitoring extensions | Planned |
 
 ## Future Development
 
-This project provides a foundation for additional homelabs involving Active Directory, infrastructure monitoring, log analysis, backup and recovery, application support, and infrastructure automation.
+### Network Monitoring Extensions
+
+- **PRTG Network Monitor:** Planned hands-on practice with device monitoring, sensors, availability, and alerts.
+- **Zabbix:** Planned hands-on practice with host monitoring, items, triggers, performance metrics, and incident detection.
+
+These monitoring tools have not yet been implemented.
+
+This project also provides a foundation for additional homelabs involving Active Directory, log analysis, backup and recovery, application support, and infrastructure automation.
 
 ## Disclaimer
 
