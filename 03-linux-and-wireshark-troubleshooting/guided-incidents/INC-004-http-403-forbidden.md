@@ -1,30 +1,28 @@
-
 # INC-004 — HTTP 403 Forbidden / Web Resource Permission Failure
 
-## Incident Overview
+## Incident Summary
 
-| Field | Details |
+| Parameter | Details |
 |---|---|
 | Ticket ID | INC-004 |
+| Status | Completed — Resolution Verified |
+| Incident Type | Guided Troubleshooting |
 | Incident Category | Application Connectivity and Filesystem Permissions |
-| Exercise Type | Guided Troubleshooting |
-| Environment | Ubuntu Server / Oracle VirtualBox |
+| Environment | Controlled Linux Homelab |
+| Source Device | Ubuntu-Server01 |
+| Affected Device | Ubuntu-Server02 |
 | Affected Service | Nginx |
 | Application Protocol | HTTP |
 | Transport Protocol | TCP |
 | Destination Port | 80 |
+| Root Cause | Restrictive Directory Permissions |
 | Tools | Linux CLI, Nginx, curl, tcpdump, Wireshark, namei |
-| Status | Resolved — Controlled Lab Completed |
 
-## Reported Issue
+This guided troubleshooting exercise demonstrates a structured investigation of an HTTP 403 Forbidden response despite operational network connectivity and web service availability.
 
-Server01 could successfully reach the web server on Server02, but requesting the following resource returned HTTP/1.1 403 Forbidden instead of the expected web content:
+The investigation combines HTTP request and response analysis, Nginx error log inspection, Linux filesystem permission analysis, corrective configuration changes, and post-resolution resource-access verification.
 
-```text
-http://192.168.50.20/scenario04/
-```
-
-The objective was to distinguish an application-layer resource-access failure from a network connectivity or web service availability problem, identify the underlying cause, and verify successful access following the repair.
+---
 
 ## Lab Environment
 
@@ -34,44 +32,108 @@ The objective was to distinguish an application-layer resource-access failure fr
 | Client IPv4 Address | 192.168.50.10/24 |
 | Web Server | Ubuntu-Server02 |
 | Server IPv4 Address | 192.168.50.20/24 |
-| Private Network | 192.168.50.0/24 |
-| Private Network Interface | enp0s8 |
+| Internal Network | labnet |
+| Internal IPv4 Subnet | 192.168.50.0/24 |
+| Internal Network Interface | enp0s8 |
 | Web Service | Nginx |
 | Destination Port | TCP/80 |
 | Requested URI | /scenario04/ |
 | Affected Directory | /var/www/html/scenario04 |
 | Requested File | /var/www/html/scenario04/index.html |
 | Error Log | /var/log/nginx/error.log |
+| Virtualization Platform | Oracle VirtualBox |
+| Packet Capture Tool | tcpdump |
+| Packet Analysis Tool | Wireshark |
 
-## Initial Symptoms
+The two virtual machines communicate through the same private IPv4 subnet.
+
+The web resource was accessed using unencrypted HTTP during this controlled troubleshooting exercise.
+
+---
+
+## 1. Reported Issue
+
+Server01 could successfully reach the web server on Server02, but requesting the following resource returned an HTTP 403 Forbidden response instead of the expected web content:
+
+```text
+http://192.168.50.20/scenario04/
+```
+
+The troubleshooting objectives were to:
+
+- Verify basic network connectivity.
+- Verify TCP/80 and web service availability.
+- Reproduce the HTTP resource-access failure.
+- Capture and analyze HTTP communication.
+- Identify the application-layer response.
+- Inspect Nginx error logs.
+- Examine the complete filesystem path.
+- Identify the underlying permission failure.
+- Restore appropriate directory permissions.
+- Verify successful access to the expected web resource.
+- Correlate host-level and packet-level evidence.
+
+---
+
+## 2. Initial Assessment
+
+### Initial Symptoms
+
+| Verification Item | Observed Result |
+|---|---|
+| Basic Network Connectivity | Operational |
+| Server02 Reachability | Successful |
+| TCP/80 Availability | Operational |
+| Nginx Service | Running |
+| HTTP Request Delivery | Successful |
+| HTTP Response | 403 Forbidden |
+| Nginx Error | Permission denied |
+| Expected Web Content | Unavailable |
+
+The documented symptoms established that Server01 could communicate with Server02 and reach the Nginx web service.
+
+However, the requested web resource remained inaccessible.
+
+These observations justified further investigation of the application-layer response and server-side resource-access configuration rather than immediately modifying network settings or restarting the web service.
+
+---
+
+## 3. Troubleshooting and Investigation
+
+### Step 1 — Network and Web Service Availability Verification
+
+The original guided troubleshooting documentation established that:
 
 - Server02 remained reachable from Server01.
 - TCP port 80 was accessible.
-- Nginx was running.
-- HTTP requests reached Server02.
-- The requested resource returned HTTP/1.1 403 Forbidden.
-- Nginx reported a filesystem permission error.
-- The expected web content could not be accessed.
+- Nginx was running normally.
+- HTTP requests successfully reached Server02.
 
-These symptoms indicated that network connectivity and HTTP communication were operational, but access to the requested application resource was being denied.
+### Documented Communication Endpoints
 
-## Investigation
+| Parameter | Value |
+|---|---|
+| Source Device | Server01 |
+| Source IPv4 Address | 192.168.50.10 |
+| Destination Device | Server02 |
+| Destination IPv4 Address | 192.168.50.20 |
+| Destination TCP Port | 80 |
 
-### 1. Verify Network and Web Service Availability
+The successful HTTP communication established that the tested web service was reachable.
 
-The original investigation established that Server02 remained reachable and that the Nginx service and TCP/80 were operational.
+It did not independently establish that the requested application resource was accessible.
 
-These observations narrowed the investigation beyond basic network connectivity and service availability.
+The original guided troubleshooting document does not specify every initial IP configuration, routing, or service availability verification command.
 
 For similar incidents, IP configuration, routing, and service availability should be verified before investigating higher-layer failures.
 
-The original incident documentation does not specify every initial connectivity verification command.
+Corresponding supplementary diagnostic commands are included later in this ticket.
 
-Additional diagnostic commands are provided in the supplementary diagnostic section.
+---
 
-### 2. Reproduce the HTTP Failure
+### Step 2 — Reproduce the HTTP Failure
 
-The HTTP failure was reproduced using curl from Server01.
+The HTTP resource-access failure was reproduced using curl from Server01.
 
 A command corresponding to the documented request is:
 
@@ -79,41 +141,96 @@ A command corresponding to the documented request is:
 curl http://192.168.50.20/scenario04/
 ```
 
-The HTTP transaction returned:
+This command is reconstructed from the documented destination and requested URI rather than reproduced from an exact original command transcript.
+
+### Command Breakdown
+
+| Component | Purpose |
+|---|---|
+| `curl` | Transfer data using the specified application protocol |
+| `http://` | Specify unencrypted HTTP |
+| `192.168.50.20` | Specify Server02 as the destination |
+| `/scenario04/` | Specify the requested web resource |
+
+### Documented HTTP Response
 
 ```text
 HTTP/1.1 403 Forbidden
 ```
 
-The status line is established by the documented HTTP exchange and saved packet capture.
+The HTTP status line is established by the original guided troubleshooting documentation and its recorded HTTP packet observations.
 
-A standard curl request normally displays the response body rather than the HTTP response headers. The supplementary diagnostic section includes a command using the -i option to display both.
+Ordinary curl output normally displays the response body rather than the HTTP response headers.
 
-The HTTP response demonstrated that the web server received the request but refused access to the requested resource.
+The following supplementary command includes both response headers and body:
 
-A 403 response alone does not establish the underlying reason for the denial.
+```bash
+curl -i http://192.168.50.20/scenario04/
+```
 
-Possible causes include filesystem permissions, application authorization, and web server access-control configuration.
+The exact original curl options are not recorded in the primary source.
 
-Further server-side investigation was required.
+### Initial Interpretation
 
-### 3. Analyze HTTP Packet Communication
+The HTTP 403 Forbidden response established that the web server understood the request but refused to fulfill it.
+
+A 403 response alone does not establish the specific underlying cause.
+
+Possible causes in other environments include:
+
+- Restrictive filesystem permissions.
+- Application authorization policies.
+- Web server access-control configuration.
+- Directory access restrictions.
+- Additional operating system security controls.
+
+Further server-side investigation was necessary to identify the actual cause of the documented failure.
+
+---
+
+### Step 3 — Capture and Analyze HTTP Communication
 
 TCP and HTTP traffic was captured using tcpdump and analyzed in Wireshark.
 
-The original guided troubleshooting documentation recorded:
+The original guided troubleshooting document confirms tcpdump usage but does not record the exact capture command.
 
-- Successful HTTP request and response communication.
-- A GET /scenario04/ HTTP/1.1 request from Server01.
-- An HTTP/1.1 403 Forbidden response from Server02.
+### Documented HTTP Request
 
-The packet evidence established that the request reached the web server and that the server returned an application-layer response.
+```http
+GET /scenario04/ HTTP/1.1
+```
 
-This shifted the investigation away from basic TCP connectivity and toward the web server's handling of the requested resource.
+### Documented HTTP Response
 
-### 4. Inspect Nginx Error Logs
+```http
+HTTP/1.1 403 Forbidden
+```
 
-The Nginx error log was inspected:
+### Observed Packet Behavior
+
+| Verification Item | Documented Result |
+|---|---|
+| HTTP Client | 192.168.50.10 |
+| HTTP Server | 192.168.50.20 |
+| HTTP Method | GET |
+| Requested URI | /scenario04/ |
+| HTTP Version | HTTP/1.1 |
+| Response Status Code | 403 |
+| Response Reason Phrase | Forbidden |
+| HTTP Request Delivery | Successful |
+| HTTP Response Delivery | Observed |
+
+The packet observations established that the request reached the web server and that the server returned an application-layer response.
+
+This shifted the investigation away from basic network connectivity and toward the web server's handling of the requested resource.
+
+The HTTP exchange did not independently establish the filesystem permission root cause.
+
+---
+
+### Step 4 — Inspect Nginx Error Logs
+
+The Nginx error log was inspected on Server02:
 
 ```text
 /var/log/nginx/error.log
@@ -131,15 +248,46 @@ The error included:
 (13: Permission denied)
 ```
 
-The original documentation associated the error with the GET /scenario04/ HTTP/1.1 request originating from Server01 at 192.168.50.10.
+The original guided troubleshooting document associates this error with the following request from Server01:
 
-This provided server-side evidence that filesystem access permissions were involved in the HTTP failure.
+```http
+GET /scenario04/ HTTP/1.1
+```
+
+### Documented Log Findings
+
+| Parameter | Observed Value |
+|---|---|
+| Web Service | Nginx |
+| Client IPv4 Address | 192.168.50.10 |
+| Requested URI | /scenario04/ |
+| Affected File | /var/www/html/scenario04/index.html |
+| Operating System Error Number | 13 |
+| Error Description | Permission denied |
+
+The error provided server-side evidence that filesystem access permissions were involved in the HTTP failure.
 
 The HTTP status code identified the application-layer symptom, while the Nginx error log provided additional context about the underlying cause.
 
-### 5. Inspect Filesystem Permissions
+The exact log inspection command and complete original log transcript are not recorded in the primary source.
 
-Linux filesystem inspection utilities, including ls and namei -l, were used to examine the affected directory and resource path.
+---
+
+### Step 5 — Inspect Filesystem Permissions
+
+Linux filesystem inspection utilities were used to examine the affected directory and complete resource path.
+
+The original guided troubleshooting document explicitly identifies the use of:
+
+```bash
+ls
+```
+
+```bash
+namei -l
+```
+
+The exact initial arguments for these utilities are not fully recorded.
 
 The investigation identified the following directory:
 
@@ -147,7 +295,7 @@ The investigation identified the following directory:
 /var/www/html/scenario04
 ```
 
-Its documented ownership and permissions were:
+### Documented Ownership and Permissions
 
 ```text
 drwx------ root root
@@ -163,546 +311,739 @@ drwx------ root root
 | Group Permissions | None |
 | Other Permissions | None |
 
-The directory permissions prevented the Nginx worker process from traversing the directory and accessing index.html.
+The restrictive directory permissions prevented the Nginx worker process from traversing the directory and accessing index.html.
 
-Directory execute permission provides search and traversal access, while directory read permission allows directory entries to be listed.
+The original guided troubleshooting document identifies the Nginx worker process as affected but does not establish its exact username or group membership.
 
-Access to a file also depends on the applicable permissions of the remaining path components and the requested file.
+No specific worker account is attributed to the original exercise without additional evidence.
 
-Inspecting only the permissions of index.html would therefore have been insufficient to identify this particular failure.
+---
 
-## Root Cause
+## 4. Root Cause Analysis
 
-The /var/www/html/scenario04 directory was owned by root:root and configured with permissions of 700.
+### Identified Root Cause
 
-The Nginx worker process lacked the directory traversal permissions required to access the requested index.html resource.
+The following directory was owned by root:root and configured with restrictive mode 700 permissions:
 
-The underlying network connection and HTTP service remained operational.
+```text
+/var/www/html/scenario04
+```
 
-The root cause was established through the combination of:
+The Nginx worker process lacked the applicable permission to traverse the directory and access the requested index.html resource.
 
-- Successful network and TCP connectivity.
-- Successful HTTP request delivery.
-- An HTTP 403 Forbidden response.
-- Nginx reporting a filesystem permission error.
-- Filesystem path inspection identifying restrictive directory permissions.
-- Successful resource access after correcting the directory permissions.
+This resulted in an HTTP 403 Forbidden response despite operational network connectivity and web service availability.
 
-## Resolution
+### Supporting Evidence
 
-The affected directory permissions were corrected using:
+- Server02 remained reachable from Server01.
+- TCP port 80 was accessible.
+- Nginx was running normally.
+- The HTTP GET request reached Server02.
+- Wireshark showed an HTTP 403 Forbidden response.
+- Nginx reported operating system error 13, Permission denied.
+- Filesystem inspection identified restrictive directory permissions.
+- The affected directory was owned by root:root.
+- Correcting the directory permissions restored access to the expected web resource.
+
+### Root Cause Classification
+
+| Category | Finding |
+|---|---|
+| Network Connectivity | Operational |
+| TCP Service Availability | Operational |
+| Nginx Service Availability | Operational |
+| HTTP Request Delivery | Successful |
+| HTTP Resource Access | Denied |
+| Filesystem Directory Permissions | Restrictive |
+| Primary Root Cause | Directory traversal permission failure |
+
+The combined host-level and packet-level evidence established that the failure was related to filesystem resource permissions rather than a network outage or complete web service outage.
+
+---
+
+## 5. Linux Filesystem Permission Analysis
+
+Linux standard permission bits define access for the owner, group, and other users.
+
+### Directory Permission Meanings
+
+| Permission | Symbol | Numeric Value | Directory-Specific Purpose |
+|---|---|---|---|
+| Read | r | 4 | List directory entries |
+| Write | w | 2 | Modify directory entries, subject to applicable permissions |
+| Execute | x | 1 | Search and traverse the directory |
+
+Directory execute permission is required to traverse a directory and access known entries within it, subject to other applicable access controls.
+
+Directory read permission allows directory entries to be listed.
+
+Directory write permission controls modifications to directory entries in conjunction with applicable traversal permissions and other filesystem restrictions.
+
+### Original Directory Permissions
+
+```text
+700
+drwx------
+```
+
+| Access Category | Read | Write | Execute |
+|---|---|---|---|
+| Owner | Yes | Yes | Yes |
+| Group | No | No | No |
+| Other | No | No | No |
+
+The standard mode bits granted access to the owner while denying group and other access.
+
+Under the documented lab configuration, the Nginx worker process could not traverse the affected directory.
+
+### Complete Filesystem Path Considerations
+
+Access to a file depends on more than the permissions of the file itself.
+
+Relevant factors can include:
+
+- Permissions of each parent directory.
+- File ownership.
+- File group membership.
+- File permission bits.
+- Access-control lists.
+- Effective service account privileges.
+- Additional operating system security controls.
+
+A readable file may remain inaccessible when a process cannot traverse one of its parent directories.
+
+The original investigation used namei to identify the restrictive directory within the complete resource path.
+
+---
+
+## 6. Resolution
+
+The affected directory permissions were corrected on Server02.
+
+### Documented Corrective Command
 
 ```bash
 sudo chmod 755 /var/www/html/scenario04
 ```
 
-The resulting directory permissions were:
+### Command Breakdown
+
+| Component | Purpose |
+|---|---|
+| `sudo` | Execute with elevated privileges |
+| `chmod` | Modify filesystem permission bits |
+| `755` | Grant owner read/write/execute and group/other read/execute |
+| `/var/www/html/scenario04` | Specify the affected directory |
+
+### Corrected Directory Permissions
 
 ```text
+755
 drwxr-xr-x
 ```
 
-| Permission Category | Before Repair | After Repair |
+| Access Category | Read | Write | Execute |
+|---|---|---|---|
+| Owner | Yes | Yes | Yes |
+| Group | Yes | No | Yes |
+| Other | Yes | No | Yes |
+
+The correction restored the directory traversal permission required by the Nginx worker process under the documented lab configuration.
+
+The resulting standard permission bits did not grant group or other users directory write access.
+
+### Before and After Comparison
+
+| Attribute | Before Resolution | After Resolution |
 |---|---|---|
-| Numeric Mode | 700 | 755 |
-| Owner | rwx | rwx |
-| Group | --- | r-x |
-| Other | --- | r-x |
+| Numeric Permissions | 700 | 755 |
+| Symbolic Permissions | drwx------ | drwxr-xr-x |
+| Owner Access | Read, write, execute | Read, write, execute |
+| Group Access | None | Read, execute |
+| Other Access | None | Read, execute |
+| Required Directory Traversal | Denied | Restored |
+| HTTP Resource Access | Forbidden | Restored |
 
-The corrective action granted group and other users read and traversal permissions without granting them write permission through the standard directory permission bits.
+### Resolution Scope
 
-This allowed the Nginx worker process to traverse the directory and access the requested resource under the applicable filesystem permissions.
+The documented corrective command targeted the affected directory.
 
-The corrected filesystem path was verified using:
+The command did not include a recursive option.
+
+The original guided troubleshooting document does not establish additional corrective actions involving:
+
+- Recursive permission modifications.
+- Ownership changes.
+- Group membership changes.
+- File permission modifications.
+- Nginx configuration changes.
+- Nginx service restart.
+- Firewall configuration changes.
+- Network configuration changes.
+- Use of mode 777.
+
+No additional corrective actions are attributed to the original exercise.
+
+---
+
+## 7. Post-Resolution Filesystem Verification
+
+Following the directory permission correction, the complete filesystem path was inspected.
+
+### Documented Verification Command
 
 ```bash
 namei -l /var/www/html/scenario04/index.html
 ```
 
-The documented resolution corrected the affected directory rather than broadly changing permissions across the web document root.
+### Command Breakdown
 
-No recursive permission modification or ownership change is documented as part of this repair.
+| Component | Purpose |
+|---|---|
+| `namei` | Examine the components of a filesystem path |
+| `-l` | Display detailed path information, including ownership and permissions |
+| `/var/www/html/scenario04/index.html` | Specify the complete requested resource path |
 
-## Post-Resolution Verification
+The original guided troubleshooting document establishes that the corrected path permissions were verified.
 
-The original HTTP request was repeated from Server01.
+The exact complete namei output is not reproduced because the primary source does not provide a complete command transcript.
 
-The original incident documentation recorded the following outcomes:
+### Verification Objectives
 
-- The HTTP response changed from 403 Forbidden to 200 OK.
-- The expected Scenario 04 HTTP Test content was returned.
-- Wireshark showed the same GET /scenario04/ HTTP/1.1 request followed by HTTP/1.1 200 OK.
-- The original resource-access failure was no longer present.
+The filesystem verification was used to establish that:
 
-The documented successful response was:
+- The affected directory permissions had been corrected.
+- The complete resource path could be inspected.
+- The previously identified traversal restriction had been addressed.
 
-```text
+The successful subsequent HTTP request provided additional confirmation that the web service could access the intended resource.
+
+---
+
+## 8. Post-Resolution HTTP Verification
+
+After correcting and verifying the filesystem permissions, the original HTTP request was repeated from Server01 using curl.
+
+### Documented HTTP Response
+
+```http
 HTTP/1.1 200 OK
 ```
 
-The successful verification established that the requested resource became accessible after correcting the directory permissions.
+The expected web content was returned.
 
-The successful HTTP exchange is documented in the original incident record and associated screenshot evidence.
+The original guided troubleshooting document identifies the expected content as:
 
-A standalone success PCAP is not available in the current guided capture collection.
+```text
+Scenario 04 HTTP Test
+```
 
-## Supplementary PCAP Analysis
+This text identifies the documented expected content rather than reproducing a complete verified HTML response body.
 
-The saved failure capture was independently decoded during portfolio documentation.
+### Verification Results
 
-This supplementary analysis expands upon the original guided troubleshooting observations without representing additional troubleshooting actions as having been performed during the original exercise.
-
-### Capture Details
-
-| Field | Observed Value |
+| Verification Item | Result |
 |---|---|
-| Capture Filename | Scenario_04_HTTP_403_Forbidden_Failure.pcap |
-| Captured Packets | 10 |
-| Capture Duration | 0.005322 seconds |
-| Data-Link Type | Ethernet |
-| Network Protocol | IPv4 |
-| Transport Protocol | TCP |
-| Application Protocol | HTTP |
-| Client IPv4 Address | 192.168.50.10 |
-| Server IPv4 Address | 192.168.50.20 |
-| Client Source Port | 49336 |
-| Server Destination Port | 80 |
-| HTTP Client | curl/8.5.0 |
-| HTTP Server | nginx/1.24.0 (Ubuntu) |
+| Subsequent HTTP Request | Successful |
+| Requested URI | /scenario04/ |
+| HTTP Response Status | 200 OK |
+| Expected Web Content | Returned |
+| Original 403 Condition | Resolved |
+| Resource Availability | Restored |
 
-The capture contains one TCP connection carrying an HTTP request and an HTTP 403 Forbidden response.
+The exact curl options used during post-resolution verification are not recorded in the original guided troubleshooting document.
 
-### Packet Classification
+The successful HTTP status and expected response content collectively established that access to the intended web resource was restored.
 
-| TCP Flags | Packet Count |
-|---|---:|
-| SYN | 1 |
-| SYN, ACK | 1 |
-| ACK only | 4 |
-| PSH, ACK | 2 |
-| FIN, ACK | 2 |
-| Total | 10 |
+---
 
-No TCP reset packets are present in the saved capture.
+## 9. Wireshark Packet Analysis
 
-### Traffic Direction
+The original guided troubleshooting document records packet observations associated with both the failed and successful HTTP exchanges.
 
-| Direction | Packets |
-|---|---:|
-| Server01 → Server02 | 6 |
-| Server02 → Server01 | 4 |
-| Total | 10 |
+### Stage 1 — Failed HTTP Resource Access
 
-Bidirectional TCP communication remained operational throughout the captured HTTP exchange.
+| Observed Event | Result |
+|---|---|
+| HTTP Request Delivery | Successful |
+| HTTP Request Method | GET |
+| Requested URI | /scenario04/ |
+| HTTP Response | 403 Forbidden |
+| Requested Resource Access | Denied |
 
-### Packet Sequence
+### Conceptual Failure Communication Flow
 
-Times are relative to the first captured packet.
+```text
+Server01                         Server02
+192.168.50.10                    192.168.50.20:80
 
-Captured frame lengths and TCP payload lengths are expressed in bytes.
+    GET /scenario04/ HTTP/1.1 ---->
 
-| Packet | Relative Time (ms) | Direction | TCP Flags | Frame Length | TCP Payload | Observed Behavior |
-|---|---:|---|---|---:|---:|---|
-| 1 | 0.000 | Client → Server | SYN | 74 | 0 | Connection initiation |
-| 2 | 0.036 | Server → Client | SYN, ACK | 74 | 0 | Connection acknowledgement |
-| 3 | 0.346 | Client → Server | ACK | 66 | 0 | TCP handshake completion |
-| 4 | 0.346 | Client → Server | PSH, ACK | 153 | 87 | HTTP GET request |
-| 5 | 0.375 | Server → Client | ACK | 66 | 0 | Request data acknowledgement |
-| 6 | 0.526 | Server → Client | PSH, ACK | 392 | 326 | HTTP 403 response headers and body |
-| 7 | 0.781 | Client → Server | ACK | 66 | 0 | HTTP response acknowledgement |
-| 8 | 4.367 | Client → Server | FIN, ACK | 66 | 0 | Client initiates TCP termination |
-| 9 | 4.567 | Server → Client | FIN, ACK | 66 | 0 | Server acknowledges and closes |
-| 10 | 5.322 | Client → Server | ACK | 66 | 0 | Final TCP acknowledgement |
+        <---- HTTP/1.1 403 Forbidden
 
-The identical timestamps for packets 3 and 4 reflect the timestamps recorded at the microsecond resolution of the saved capture.
+    Requested resource inaccessible
+```
 
-Frame lengths represent captured Ethernet frame lengths rather than the complete physical-layer transmission overhead.
+This diagram illustrates the documented HTTP request-response relationship.
 
-The packet sequence confirms successful TCP establishment, HTTP request and response delivery, and orderly TCP connection termination despite the application-layer resource-access failure.
+It does not reproduce exact TCP packet ordering, packet counts, timestamps, sequence numbers, or connection termination behavior.
 
-### TCP Three-Way Handshake
+---
 
-Packets 1–3 establish the TCP connection.
+### Stage 2 — Successful HTTP Resource Access
 
-| Packet | Flags | Raw Sequence Number | Raw Acknowledgement Number |
-|---|---|---:|---:|
-| 1 | SYN | 273668088 | 0 |
-| 2 | SYN, ACK | 2688314480 | 273668089 |
-| 3 | ACK | 273668089 | 2688314481 |
+After the directory permissions were corrected, Wireshark showed the same HTTP request followed by a successful response.
 
-The acknowledgement values are consistent with TCP sequence number progression.
+| Observed Event | Result |
+|---|---|
+| HTTP Request Method | GET |
+| Requested URI | /scenario04/ |
+| HTTP Response | 200 OK |
+| Expected Web Content | Returned according to the original verification |
+| Requested Resource Access | Restored |
 
-The SYN flag consumes one sequence number even when no application payload is present.
+### Conceptual Successful Communication Flow
 
-The acknowledgement field in the initial SYN is not significant because the ACK flag is not set.
+```text
+Server01                         Server02
+192.168.50.10                    192.168.50.20:80
 
-The successful handshake confirms that TCP connection establishment to Server02 on port 80 was operational.
+    GET /scenario04/ HTTP/1.1 ---->
 
-It does not independently establish that the requested web resource was accessible.
+        <---------- HTTP/1.1 200 OK
 
-### HTTP Request Analysis
+    Expected web content returned
+```
 
-Packet 4 contains the following HTTP request:
+The documented HTTP exchanges establish that the previously forbidden resource became accessible after the directory permission correction.
+
+The exact packet sequence and transport-layer behavior of the successful exchange are not independently established by a standalone success PCAP during the current documentation review.
+
+---
+
+## 10. TCP Connection Behavior
+
+HTTP/1.1 commonly operates over TCP.
+
+TCP provides reliable, ordered byte-stream communication between endpoints.
+
+### Standard TCP Three-Way Handshake
+
+| Stage | TCP Flags | Purpose |
+|---|---|---|
+| 1 | SYN | Initiate TCP connection establishment |
+| 2 | SYN, ACK | Acknowledge the client's SYN and synchronize the server's sequence number |
+| 3 | ACK | Complete TCP connection establishment |
+
+A successful TCP handshake establishes transport-layer connectivity.
+
+It does not independently establish that a requested application resource is accessible.
+
+### Application-Layer Failure Within TCP
+
+An HTTP 403 Forbidden response can occur within an otherwise operational TCP connection.
+
+TCP can successfully deliver both the HTTP request and the HTTP error response even though the requested resource remains inaccessible.
+
+This distinction is important when separating network transport failures from application-layer resource-access failures.
+
+### Historical Supplementary TCP Analysis
+
+The original repository Markdown included detailed supplementary packet observations describing:
+
+- TCP three-way handshake completion.
+- HTTP request transmission.
+- HTTP response transmission.
+- TCP data acknowledgments.
+- TCP connection termination.
+- TCP flag inventories.
+- Directional packet counts.
+- Client source port information.
+
+The original guided troubleshooting document establishes successful HTTP request-response communication.
+
+The exact TCP handshake packets, flag inventories, connection termination sequence, and reset counts require original PCAP verification.
+
+These historical packet observations are not presented as independently verified measurements.
+
+---
+
+## 11. TCP Sequence and Acknowledgment Principles
+
+TCP sequence numbers identify positions within the transmitted byte stream.
+
+TCP acknowledgment numbers ordinarily identify the next sequence number expected from the communicating endpoint.
+
+A SYN consumes one sequence number.
+
+A FIN also consumes one sequence number.
+
+### Illustrative TCP Handshake
+
+```text
+Client initial sequence number: X
+Server initial sequence number: Y
+
+Client SYN:
+SEQ = X
+
+Server SYN/ACK:
+SEQ = Y
+ACK = X + 1
+
+Client ACK:
+SEQ = X + 1
+ACK = Y + 1
+```
+
+This example assumes a conventional handshake without application data in the SYN segments.
+
+### Illustrative HTTP Data Acknowledgment
+
+```text
+Initial data sequence number: S
+TCP payload length: L bytes
+
+Expected cumulative acknowledgment:
+
+ACK = S + L
+```
+
+This example assumes the corresponding data was received in sequence and acknowledged cumulatively.
+
+### Illustrative FIN Acknowledgment
+
+```text
+FIN sequence number: F
+
+Expected acknowledgment:
+
+ACK = F + 1
+```
+
+These examples illustrate standard TCP sequence and acknowledgment behavior.
+
+A TCP acknowledgment confirms receipt of the corresponding sequence space at the transport layer.
+
+It does not independently establish that the receiving application successfully processed the data or fulfilled the request.
+
+Exact sequence numbers, acknowledgment numbers, TCP payload lengths, and FIN acknowledgment values recorded in the historical repository analysis require original PCAP verification.
+
+---
+
+## 12. HTTP Request and Response Interpretation
+
+### Documented HTTP Request Line
 
 ```http
 GET /scenario04/ HTTP/1.1
-Host: 192.168.50.20
-User-Agent: curl/8.5.0
-Accept: */*
 ```
 
-| Field | Observed Value |
+| Component | Purpose |
 |---|---|
-| Request Method | GET |
-| Request URI | /scenario04/ |
-| HTTP Version | HTTP/1.1 |
-| Host | 192.168.50.20 |
-| User-Agent | curl/8.5.0 |
-| Accept | */* |
-| TCP Payload Length | 87 bytes |
+| GET | Request a representation of the specified resource |
+| /scenario04/ | Identify the requested resource |
+| HTTP/1.1 | Specify the HTTP protocol version |
 
-The request confirms that Server01 progressed beyond TCP connection establishment and requested the affected web resource.
-
-The original request uses carriage return and line feed (CRLF) line endings.
-
-The request line, headers, and terminating blank line account for the complete 87-byte TCP payload.
-
-No HTTP request body is present.
-
-### HTTP Response Analysis
-
-Packet 6 contains the following HTTP response headers:
+### Documented Failed Response Status Line
 
 ```http
 HTTP/1.1 403 Forbidden
-Server: nginx/1.24.0 (Ubuntu)
-Date: Sat, 12 Sep 2026 21:31:04 GMT
-Content-Type: text/html
-Content-Length: 162
-Connection: keep-alive
 ```
 
-| Field | Observed Value |
+| Component | Purpose |
 |---|---|
-| HTTP Response Version | HTTP/1.1 |
-| Status Code | 403 |
-| Reason Phrase | Forbidden |
-| Server | nginx/1.24.0 (Ubuntu) |
-| Content-Type | text/html |
-| Content-Length | 162 bytes |
-| Connection Header | keep-alive |
-| Total TCP Payload | 326 bytes |
+| HTTP/1.1 | Specify the HTTP protocol version |
+| 403 | Identify the response status code |
+| Forbidden | Describe the response status |
 
-The HTTP response contains both the response headers and the complete HTML error body within a single captured TCP segment.
+### Documented Successful Response Status Line
 
-The Date header is reproduced as observed in the original response and represents the timestamp advertised by the HTTP server.
-
-### HTTP Response Body
-
-The captured response body contains:
-
-```html
-<html>
-<head><title>403 Forbidden</title></head>
-<body>
-<center><h1>403 Forbidden</h1></center>
-<hr><center>nginx/1.24.0 (Ubuntu)</center>
-</body>
-</html>
+```http
+HTTP/1.1 200 OK
 ```
 
-The original captured body uses CRLF line endings, including a terminating CRLF after the closing HTML tag.
+| Component | Purpose |
+|---|---|
+| HTTP/1.1 | Specify the HTTP protocol version |
+| 200 | Identify successful request handling |
+| OK | Describe the response status |
 
-The displayed code block presents the readable HTML content rather than a byte-for-byte representation of its line-ending encoding.
+The status line and request line are explicitly established by the original guided troubleshooting documentation.
 
-| Response Component | Length |
-|---|---:|
-| HTTP Status Line and Header Fields | 160 bytes |
-| Final Header Terminator (CRLF CRLF) | 4 bytes |
-| Complete HTTP Header Section | 164 bytes |
-| HTML Response Body | 162 bytes |
-| Total TCP Payload | 326 bytes |
+The complete HTTP request headers, response headers, advertised software versions, and complete response bodies require original packet verification.
 
-The captured response body length matches the advertised HTTP Content-Length exactly.
+---
 
-The response confirms that Nginx returned an HTML error page rather than the expected web resource.
+## 13. HTTP Status Code Analysis
 
-The packet capture does not independently reveal the filesystem permission error or the affected directory's ownership and permission settings.
+HTTP status codes describe the outcome of application-layer requests.
 
-Those findings are established by the original Nginx log inspection and Linux filesystem diagnostics.
+### Common HTTP Status Codes
 
-### TCP Data Acknowledgement
+| Status Code | Name | General Meaning |
+|---|---|---|
+| 200 | OK | The request succeeded |
+| 301 | Moved Permanently | The resource has a permanent redirect |
+| 400 | Bad Request | The server cannot or will not process the request because of a perceived client error |
+| 401 | Unauthorized | Valid authentication credentials are required |
+| 403 | Forbidden | The server understood the request but refuses to fulfill it |
+| 404 | Not Found | The requested resource was not found or its existence is not disclosed |
+| 500 | Internal Server Error | An unexpected server condition prevented request fulfillment |
+| 502 | Bad Gateway | A gateway or proxy received an invalid upstream response |
+| 503 | Service Unavailable | The server is temporarily unable to handle the request |
 
-The client transmitted 87 bytes of HTTP request data beginning at raw sequence number 273668089.
+These status codes provide supplementary HTTP troubleshooting context.
 
-Packet 5 acknowledges that request data.
+Only HTTP 403 Forbidden and HTTP 200 OK are established as observed responses during the original guided exercise.
 
-The server transmitted 326 bytes of HTTP response data beginning at raw sequence number 2688314481.
+### Failure Interpretation
 
-Packet 7 acknowledges the complete response.
+The HTTP 403 response established that the request reached the web service and was refused.
 
-| Event | Raw Sequence or Acknowledgement Value |
-|---|---:|
-| Client Request Starting Sequence | 273668089 |
-| Server Request Acknowledgement | 273668176 |
-| Server Response Starting Sequence | 2688314481 |
-| Client Response Acknowledgement | 2688314807 |
+The status code did not independently establish whether the denial resulted from filesystem permissions, application authorization, or another access-control mechanism.
 
-The acknowledgement values are consistent with the captured application payload lengths.
+Nginx error logs and filesystem inspection identified the actual root cause.
 
-The acknowledgement progression establishes receipt of the corresponding data by the receiving TCP stacks.
+### Successful Response Interpretation
 
-TCP acknowledgements alone do not establish that an application successfully processed or displayed the received data.
+The HTTP 200 response established successful handling of the repeated request.
 
-The decoded HTTP request and response provide additional application-layer evidence.
+Verification of the expected Scenario 04 HTTP Test content provided additional evidence that the intended resource was restored.
 
-### TCP Connection Termination
+---
 
-The connection ended through the following sequence:
+## 14. HTTP Headers, Payloads, and Message Boundaries
+
+### Common HTTP Header Fields
+
+| Header | General Purpose |
+|---|---|
+| Host | Identify the requested host and optional port |
+| User-Agent | Identify the advertised client software |
+| Accept | Describe acceptable response media types |
+| Server | Advertise server software information when provided |
+| Date | Represent the message origination time advertised by the server |
+| Content-Type | Describe the media type of the message content |
+| Content-Length | Describe content length in bytes when applicable |
+| Connection | Communicate connection-specific options |
+
+These fields provide supplementary HTTP protocol analysis references.
+
+Their exact presence and values in the original failure capture require raw PCAP verification.
+
+The HTTP Date header is server-advertised information.
+
+It is not an independently verified packet capture timestamp.
+
+### HTTP/1.1 Message Structure
+
+A conventional HTTP/1.1 message contains:
+
+- A request line or response status line.
+- Header fields.
+- An empty line separating the header section from the message body.
+- A message body when applicable.
+
+HTTP/1.1 uses carriage return and line feed characters, represented as CRLF, to terminate lines in its conventional wire-format message structure.
+
+### Content-Length Interpretation
+
+When applicable, Content-Length specifies the length of the HTTP message content in bytes.
+
+It does not include the HTTP header section.
+
+For a conventional HTTP response containing a header section and a body:
 
 ```text
-Server01 → Server02: FIN, ACK
-Server02 → Server01: FIN, ACK
-Server01 → Server02: ACK
+Complete HTTP message length =
+Header section length + Message body length
 ```
 
-| Packet | Raw Sequence Number | Raw Acknowledgement Number |
-|---|---:|---:|
-| 8 | 273668176 | 2688314807 |
-| 9 | 2688314807 | 273668177 |
-| 10 | 273668177 | 2688314808 |
+The header section length in this example includes the status line, header fields, and terminating empty line.
 
-The acknowledgement progression accounts for the FIN flag consuming one additional sequence number in each direction.
+The exact HTTP header length, response body length, Content-Length value, and complete payload size recorded in the historical repository analysis require original PCAP verification.
 
-Although the HTTP response advertised Connection: keep-alive, the client subsequently initiated TCP connection termination.
+### TCP and HTTP Message Boundaries
 
-Persistent HTTP connection capability does not prevent either endpoint from closing the connection.
+TCP provides a byte-stream transport service.
 
-No TCP reset is present in the saved capture.
+An HTTP message may span multiple TCP segments.
 
-The application-layer failure therefore occurred within an otherwise successfully established and orderly terminated TCP connection.
+A single TCP segment may also contain multiple HTTP message components.
 
-### Observed Timing
+HTTP response headers and body can appear within the same TCP segment, but this behavior must be established through packet inspection.
 
-| Measurement | Interval |
-|---|---:|
-| Initial SYN to SYN/ACK | 0.036 ms |
-| Initial SYN to Handshake Completion | 0.346 ms |
-| HTTP Request to Response | 0.180 ms |
-| HTTP Response to Client Acknowledgement | 0.255 ms |
-| First to Last Captured Packet | 5.322 ms |
+The historical observation that the original HTTP response headers and body occupied one TCP segment remains subject to raw PCAP verification.
 
-These measurements describe observed intervals within the saved capture.
+### HTTP Connection Persistence
 
-They are not presented as general network performance benchmarks or isolated measurements of Nginx processing time.
+HTTP/1.1 supports persistent connections.
 
-## Failure and Success Comparison
+A persistent connection allows multiple HTTP exchanges to use the same TCP connection when applicable.
 
-| Characteristic | Failure Condition | Repaired Condition |
+Connection persistence does not prevent either endpoint from closing the TCP connection.
+
+The exact Connection header and client-initiated or server-initiated termination behavior of the original capture require original packet verification.
+
+---
+
+## 15. Packet Timing and Capture Scope
+
+Packet timestamps can support measurements of network and application communication intervals.
+
+### Common HTTP and TCP Timing Measurements
+
+| Measurement | Purpose |
+|---|---|
+| SYN-to-SYN/ACK Interval | Measure the observed interval between connection initiation and the SYN/ACK response |
+| TCP Handshake Duration | Measure the observed progression of connection establishment |
+| HTTP Request-to-Response Interval | Measure the observed interval between a request and its corresponding response |
+| Response Acknowledgment Interval | Measure the observed interval between response transmission and acknowledgment |
+| Capture Duration | Measure the interval between the first and last captured packets |
+
+These measurements depend on capture location, timestamp resolution, packet correlation, and capture boundaries.
+
+An observed HTTP request-to-response interval does not independently establish isolated Nginx processing time.
+
+It may include network communication, operating system processing, application handling, and other factors.
+
+### Captured Frame Length Interpretation
+
+Captured Ethernet frame lengths can include link-layer, network-layer, transport-layer, and application-layer information.
+
+The difference between a captured frame length and its TCP payload length does not necessarily represent every byte transmitted on the physical medium.
+
+Capture behavior can vary according to the data-link type, capture configuration, protocol headers, and whether fields such as the Ethernet frame check sequence are retained.
+
+Exact frame lengths and header overhead require original packet verification.
+
+### Historical Supplementary Packet Measurements
+
+The original repository Markdown included detailed supplementary analysis of the failed HTTP capture, including:
+
+- Total packet count.
+- Capture duration.
+- Client source port.
+- Directional packet counts.
+- TCP flag inventories.
+- Individual packet timestamps.
+- Timestamp resolution.
+- Ethernet frame lengths.
+- TCP payload lengths.
+- Raw sequence and acknowledgment numbers.
+- HTTP request and response header values.
+- HTTP message body lengths.
+- Complete HTML error response content.
+- TCP connection termination behavior.
+
+The historical numerical relationships were internally consistent during the documentation audit.
+
+However, mathematical consistency does not independently establish that the underlying measurements match the original PCAP.
+
+Exact capture-specific measurements remain subject to original packet verification.
+
+---
+
+## 16. Failure and Success Comparison
+
+| Characteristic | Failed HTTP Exchange | Successful HTTP Exchange |
 |---|---|---|
-| Server Reachability | Operational | Operational |
-| TCP Port 80 | Accessible | Accessible |
-| Nginx Service | Operational | Operational |
+| Source Device | Server01 | Server01 |
+| Destination Device | Server02 | Server02 |
+| Destination TCP Port | 80 | 80 |
+| Network Connectivity | Operational | Operational |
+| Nginx Service Availability | Operational | Operational |
+| HTTP Method | GET | GET |
 | Requested URI | /scenario04/ | /scenario04/ |
-| Directory Owner | root:root | No ownership change documented |
-| Directory Permissions | 700 | 755 |
-| Directory Traversal | Denied to Nginx worker | Permitted |
+| HTTP Version | HTTP/1.1 | HTTP/1.1 |
 | HTTP Response | 403 Forbidden | 200 OK |
-| Expected Web Content | Not accessible | Accessible |
-| Standalone PCAP | Available | Not available |
-| Original Incident Evidence | Available | Available |
+| Directory Permissions | 700 | 755 |
+| Required Directory Traversal | Denied | Restored |
+| Expected Web Content | Unavailable | Returned |
+| Resource Availability | Failed | Restored |
 
-The original failure capture independently supports the HTTP 403 Forbidden condition.
+The comparison demonstrates that a reachable web service can return an application-layer error when filesystem permissions prevent access to the requested resource.
 
-The repaired condition is supported by the original incident documentation and associated portfolio screenshots.
+The documented corrective action restored resource accessibility without requiring a documented network or web service availability repair.
 
-No packet counts, timestamps, TCP sequence numbers, or response headers are attributed to the repaired exchange beyond the available documented evidence.
+Exact packet inventories and transport-layer comparisons require original packet verification.
 
-## Wireshark Display Filters
+---
 
-The following filters support analysis of the documented HTTP and TCP behavior.
+## 17. Wireshark Display Filters
 
-### HTTP Traffic
+The following fourteen filters provide supplementary references for analyzing HTTP and TCP communication.
 
-```wireshark
-http
-```
+| Display Filter | Purpose |
+|---|---|
+| `http` | Display traffic decoded as HTTP |
+| `tcp.port == 80` | Display TCP traffic involving port 80 |
+| `ip.addr == 192.168.50.10 && ip.addr == 192.168.50.20` | Display IPv4 traffic involving both lab servers |
+| `tcp.port == 80 && ip.addr == 192.168.50.10 && ip.addr == 192.168.50.20` | Display HTTP-related TCP traffic between both servers |
+| `http.request` | Display decoded HTTP requests |
+| `http.request.method == "GET"` | Display HTTP GET requests |
+| `http.request.uri == "/scenario04/"` | Display HTTP requests for the affected resource |
+| `http.response` | Display decoded HTTP responses |
+| `http.response.code == 403` | Display HTTP 403 Forbidden responses |
+| `http.response.code == 200` | Display HTTP 200 OK responses |
+| `tcp.port == 80 && tcp.flags.syn == 1 && tcp.flags.ack == 0` | Display TCP/80 SYN packets without ACK |
+| `tcp.port == 80 && tcp.flags.syn == 1 && tcp.flags.ack == 1` | Display TCP/80 SYN/ACK packets |
+| `tcp.port == 80 && tcp.flags.fin == 1` | Display TCP/80 packets with the FIN flag set |
+| `tcp.port == 80 && tcp.flags.reset == 1` | Display TCP/80 packets with the RST flag set |
 
-### TCP Port 80 Traffic
+These fourteen filters are supplementary analysis references.
 
-```wireshark
-tcp.port == 80
-```
+The original guided troubleshooting document does not explicitly identify the execution of any particular Wireshark display filter.
 
-### Traffic Between Both Lab Servers
+Their inclusion does not imply that all fourteen filters were executed during the original exercise.
 
-```wireshark
-ip.addr == 192.168.50.10 && ip.addr == 192.168.50.20
-```
+### Individual Connection Isolation
 
-### Specific Captured TCP Connection
+For captures containing multiple HTTP connections, Wireshark's Follow TCP Stream functionality can be used to isolate an individual TCP connection.
 
-```wireshark
-tcp.port == 49336 && tcp.port == 80
-```
+The applicable TCP stream index must be identified from the capture being analyzed.
 
-### HTTP Requests
+Exact client source ports and TCP stream indices should not be assumed across separate captures.
 
-```wireshark
-http.request
-```
+### Successful Response Filter Scope
 
-### HTTP GET Requests
+The HTTP 200 response filter is included as a reusable comparison reference.
 
-```wireshark
-http.request.method == "GET"
-```
+Its inclusion does not establish the availability of a separate successful HTTP PCAP for this guided exercise.
 
-### Requested Resource
+### Filter Interpretation
 
-```wireshark
-http.request.uri == "/scenario04/"
-```
+HTTP-specific display filters depend on successful protocol dissection and the availability of corresponding application-layer fields.
 
-### HTTP Responses
+Display filters change which recorded packets are displayed without modifying the original capture.
 
-```wireshark
-http.response
-```
+---
 
-### HTTP 403 Forbidden Responses
+## 18. Supplementary Linux Diagnostic Commands
 
-```wireshark
-http.response.code == 403
-```
+The following twelve commands provide additional diagnostic options for similar HTTP resource-access incidents.
 
-### HTTP 200 OK Responses
+| Diagnostic Command | Purpose |
+|---|---|
+| `ip addr show` | Verify local IP configuration |
+| `ip route get 192.168.50.20` | Inspect the selected route toward Server02 |
+| `nc -zv -w 3 192.168.50.20 80` | Test TCP/80 connection availability |
+| `systemctl status nginx` | Inspect Nginx service status |
+| `sudo ss -lntp 'sport = :80'` | Inspect listening TCP sockets on port 80 |
+| `curl -i http://192.168.50.20/scenario04/` | Inspect HTTP response headers and body |
+| `sudo tail -n 50 /var/log/nginx/error.log` | Inspect recent Nginx error log entries |
+| `ls -ld /var/www/html/scenario04` | Inspect affected directory ownership and permissions |
+| `ls -l /var/www/html/scenario04/index.html` | Inspect requested file ownership and permissions |
+| `namei -l /var/www/html/scenario04/index.html` | Inspect ownership and permissions across the complete resource path |
+| `ps -eo user,group,pid,comm` | Inspect process accounts, groups, identifiers, and command names |
+| `sudo tcpdump -i enp0s8 -nn 'tcp port 80'` | Capture TCP traffic involving HTTP port 80 |
 
-```wireshark
-http.response.code == 200
-```
+These twelve commands provide supplementary host-level and packet-level troubleshooting references.
 
-The HTTP 200 response filter is provided for comparison with successful HTTP captures.
+### Nginx Process Inspection
 
-It is not expected to return a matching response in the saved failure capture.
-
-### HTTP Client Error Responses
-
-```wireshark
-http.response.code >= 400 && http.response.code < 500
-```
-
-### TCP Segments Carrying Application Data
-
-```wireshark
-tcp.port == 80 && tcp.len > 0
-```
-
-### TCP Connection Termination
-
-```wireshark
-tcp.port == 80 && tcp.flags.fin == 1
-```
-
-### TCP Reset Packets
-
-```wireshark
-tcp.port == 80 && tcp.flags.reset == 1
-```
-
-These filters are provided as supplementary analysis references.
-
-Their inclusion does not imply that every filter was executed during the original guided exercise.
-
-HTTP-specific filters depend on successful protocol dissection.
-
-## Supplementary Diagnostic Commands
-
-The following commands provide additional diagnostic options for similar HTTP resource-access incidents.
-
-### Verify IP Configuration
-
-```bash
-ip addr show
-```
-
-### Verify the Selected Network Path
-
-Run on Server01:
-
-```bash
-ip route get 192.168.50.20
-```
-
-### Verify TCP Port Availability
-
-Run on Server01:
-
-```bash
-nc -zv -w 3 192.168.50.20 80
-```
-
-### Inspect Nginx Service Status
-
-Run on Server02:
-
-```bash
-systemctl status nginx
-```
-
-### Verify the HTTP Listener
-
-Run on Server02:
-
-```bash
-sudo ss -lntp 'sport = :80'
-```
-
-### Inspect HTTP Response Headers and Body
-
-Run on Server01:
-
-```bash
-curl -i http://192.168.50.20/scenario04/
-```
-
-The -i option includes the HTTP response headers in curl's output.
-
-### Inspect Recent Nginx Error Logs
-
-Run on Server02:
-
-```bash
-sudo tail -n 50 /var/log/nginx/error.log
-```
-
-### Inspect Directory Permissions
-
-Run on Server02:
-
-```bash
-ls -ld /var/www/html/scenario04
-```
-
-### Inspect Requested File Permissions
-
-Run on Server02:
-
-```bash
-ls -l /var/www/html/scenario04/index.html
-```
-
-### Inspect the Complete Filesystem Path
-
-Run on Server02:
-
-```bash
-namei -l /var/www/html/scenario04/index.html
-```
-
-### Identify Nginx Processes and Their Accounts
-
-Run on Server02:
+The process listing can be narrowed to entries containing nginx:
 
 ```bash
 ps -eo user,group,pid,comm | grep nginx
@@ -710,155 +1051,247 @@ ps -eo user,group,pid,comm | grep nginx
 
 This helps distinguish the Nginx master process from worker processes and identify the accounts under which they operate.
 
-### Capture HTTP Traffic
+A substring-based grep filter may also match other command output containing the specified text.
 
-Run on the appropriate lab endpoint:
+The resulting process names and accounts should be inspected before drawing conclusions.
+
+### Execution Context
+
+IP configuration, route inspection, TCP connectivity testing, and HTTP client diagnostics should be performed from the initiating client when investigating client-to-server communication.
+
+Nginx service status, listener inspection, error log inspection, filesystem permission inspection, and process inspection should be performed on the destination server.
+
+Packet capture should be performed on the appropriate system and interface for the intended observation point.
+
+### Evidence Attribution
+
+The original guided troubleshooting document explicitly records the following complete verification command:
 
 ```bash
-sudo tcpdump -i enp0s8 -nn 'tcp port 80'
+namei -l /var/www/html/scenario04/index.html
 ```
 
-These commands are provided as supplementary troubleshooting references.
+The original document also establishes the use of curl, tcpdump, ls, and namei -l during the investigation.
 
-Commands not explicitly identified in the original investigation are not represented as actions performed during the guided exercise.
+The remaining complete command forms in this section are supplementary references unless separately established by the original troubleshooting documentation.
 
-## Verification Summary
+---
 
-| Verification Item | Result |
+## 19. Post-Resolution Verification Summary
+
+| Verification Item | Documented Result |
 |---|---|
-| Basic Network Connectivity | Documented as operational |
-| TCP Port 80 Availability | Verified |
-| Nginx Service Availability | Documented as operational |
-| TCP Three-Way Handshake | Verified |
-| HTTP GET Request | Verified |
-| HTTP 403 Forbidden Response | Verified |
-| HTTP Error Response Body | Verified |
-| HTTP Content-Length | Matches captured response body |
-| TCP Data Acknowledgement | Verified |
-| TCP Connection Termination | Verified |
-| Nginx Permission Error | Documented |
-| Restrictive Directory Permissions | Identified in original investigation |
-| Directory Permission Correction | Documented as completed |
-| Corrected Filesystem Path | Documented as verified |
-| HTTP 200 OK Response | Documented after repair |
-| Expected Web Content | Documented as restored |
+| Basic Network Connectivity | Operational |
+| TCP/80 Availability | Operational |
+| Nginx Service Availability | Operational |
+| HTTP GET Request Delivery | Documented |
+| HTTP 403 Forbidden Response | Documented |
+| Nginx Permission Error | Identified |
+| Affected Directory | Identified |
+| Original Directory Permissions | 700 |
+| Directory Ownership | root:root |
+| Directory Permission Correction | Completed |
+| Corrected Directory Permissions | 755 |
+| Complete Filesystem Path Verification | Completed |
+| Subsequent HTTP Request | Successful |
+| HTTP 200 OK Response | Documented |
+| Expected Web Content | Returned |
+| Original HTTP 403 Condition | Resolved |
+| Exact TCP Packet Measurements | Raw PCAP verification pending |
+| Exact HTTP Header and Body Measurements | Raw PCAP verification pending |
+| Exact TCP Termination Sequence | Raw PCAP verification pending |
 
-The combined host-level diagnostics and packet-level evidence established that the original failure was related to filesystem resource permissions rather than basic network connectivity or web service availability.
+The combined host-level diagnostics and documented packet observations established that the original failure was caused by restrictive filesystem permissions rather than basic network connectivity or web service availability.
 
-## Supplementary Security Considerations
+The original guided troubleshooting document confirms the successful technical outcome.
+
+---
+
+## 20. Supplementary Security Considerations
 
 ### Confidentiality
 
-The captured HTTP request and response are transmitted without transport encryption.
+Traditional HTTP communication without TLS does not inherently provide transport encryption.
 
-The capture exposes the requested URI, network endpoint information, HTTP client identification, and advertised Nginx software version.
+Unencrypted HTTP communication may expose:
 
-The decoded response body contains a generic HTTP 403 Forbidden error page.
+- Requested URIs.
+- Network endpoint information.
+- HTTP request headers.
+- HTTP response headers.
+- Advertised client and server software information.
+- Application response content.
+- Authentication headers or session information when present.
 
-No credentials, authentication headers, session cookies, or sensitive file contents were identified within the decoded HTTP request and response.
+The original guided troubleshooting document establishes the HTTP request URI and associated response status codes.
 
-The associated Nginx logs and filesystem screenshots may expose additional internal paths or administrative information.
+The exact additional information contained within the original packet capture requires separate inspection.
 
-These artifacts remain subject to publication suitability review.
+The associated Nginx logs and filesystem screenshots may expose internal paths or administrative information.
+
+No claim is made that the original capture has been independently verified as free of credentials, authentication headers, session cookies, or sensitive file contents.
+
+---
 
 ### Integrity
 
-The directory permission correction changed the mode from 700 to 755.
+The documented directory permission correction changed the mode from 700 to 755.
 
-The resulting standard permission bits did not grant group or other users write access to the directory.
+The resulting standard permission bits did not grant group or other users directory write access.
 
-This avoided unnecessarily granting broad directory write permissions as part of the repair.
+This avoided unnecessarily granting broad directory write permissions as part of the documented repair.
 
-However, directory permissions alone do not establish the integrity of every file within the directory.
+However, directory permissions alone do not establish the integrity or accessibility of every contained file.
 
-File ownership, file permissions, access-control lists, and the broader application configuration must also be considered where applicable.
+File ownership, file permissions, access-control lists, effective process privileges, and broader application configuration must also be considered where applicable.
 
-The original packet capture is retained unchanged to preserve evidence integrity.
+Original packet captures should be preserved as evidence.
+
+Any sanitized or recreated publication artifact should be clearly identified and must not be represented as an unchanged original capture.
+
+The binary integrity and preservation status of the original PCAP have not been independently established during the current documentation review.
+
+---
 
 ### Availability
 
-The restrictive directory permissions prevented the web server from accessing the requested resource.
+The restrictive directory permissions prevented the Nginx worker process from accessing the requested web resource.
 
-The underlying TCP and HTTP services remained operational.
+The underlying network, TCP service, and Nginx web service remained operational.
 
-This represents a controlled resource-level availability failure rather than a complete web server outage.
+This represented a controlled resource-level availability failure rather than a complete web server outage.
 
-Correcting the directory permissions restored access to the requested resource according to the original incident documentation.
+Correcting the directory permissions restored access to the intended web resource.
+
+The documented HTTP 200 response and expected web content established the successful resolution.
+
+---
 
 ### Least-Privilege Considerations
 
 The documented repair used mode 755 for the affected web directory.
 
-This configuration grants group and other users permission to list directory entries and traverse the directory, subject to the applicable filesystem access controls.
+This configuration grants group and other users standard read and execute permissions while withholding standard directory write permission.
 
-Directory traversal requires execute permission, but listing directory entries is not necessarily required to access a known file.
+Directory traversal requires applicable execute permission.
+
+Listing directory entries is not necessarily required to access a known file.
 
 Mode 755 is commonly appropriate for directories containing publicly served web resources, but it is not universally the minimum permission configuration required.
 
-The operating system's filesystem permissions and the web application's access controls serve different purposes.
+The appropriate configuration depends on:
+
+- Intended resource accessibility.
+- Effective web service account.
+- Directory and file ownership.
+- Group membership.
+- Access-control lists.
+- Additional operating system security controls.
+- Organizational security requirements.
+
+Filesystem permissions and web application access controls serve different purposes.
 
 Granting directory traversal permission does not independently establish that every resource within the directory should be publicly accessible.
 
-In managed environments, directory access should be based on the intended audience, service account, group membership, and organizational security requirements.
-
 More restrictive ownership, group permissions, or access-control lists may be appropriate when the resource is not intended for broad access.
+
+---
 
 ### Recommended Improvements
 
 In managed environments:
 
-- Verify permissions across the entire filesystem path.
+- Verify permissions across the complete filesystem path.
 - Grant only the access required by the web service.
 - Avoid using chmod 777 as a general troubleshooting fix.
-- Avoid unnecessary recursive permission changes.
+- Avoid unnecessary recursive permission modifications.
+- Verify the effective service account before modifying permissions.
 - Review web document roots for unintended sensitive content.
 - Restrict access to web server logs.
 - Use HTTPS when protecting application data in transit is required.
 - Repeat the original HTTP request after correcting resource-access problems.
+- Verify that the expected response content is returned.
+- Preserve original evidence before performing publication-related sanitization.
 
-These recommendations are supplementary security considerations rather than additional corrective actions performed during the original exercise.
+These recommendations are supplementary security considerations.
 
-## Key Troubleshooting Findings
+They are not presented as additional corrective actions performed during the original guided exercise.
+
+The original screenshots and packet capture require confidentiality, integrity, and publication suitability review before public release.
+
+---
+
+## 21. Key Troubleshooting Findings
 
 - Successful network connectivity does not establish application resource availability.
-- A successful TCP handshake confirms transport connectivity but not authorization to access a web resource.
+- An accessible TCP port does not establish authorization to access a web resource.
+- A successful TCP connection can carry an HTTP application-layer error.
 - An HTTP 403 Forbidden response indicates that the server understood the request but refused to fulfill it.
-- HTTP status codes alone do not establish the specific underlying cause.
-- Nginx error logs can provide filesystem and application context unavailable in packet captures.
-- Directory execute permission controls traversal.
+- HTTP status codes alone do not establish the precise underlying cause.
+- Nginx error logs provide filesystem and application context unavailable from ordinary packet inspection.
+- Operating system error 13 indicates a permission-denied condition.
+- Directory execute permission controls search and traversal access.
 - Directory read permission allows directory entries to be listed.
+- A readable file may remain inaccessible when a parent directory cannot be traversed.
 - Filesystem troubleshooting should examine the complete resource path.
-- Restrictive permissions can cause resource-level availability failures.
-- Permission corrections should avoid unnecessarily weakening access controls.
-- HTTP response delivery can succeed even when the requested resource is inaccessible.
-- TCP acknowledgements do not independently establish successful application processing.
-- An HTTP application-layer failure can occur within an otherwise normal TCP connection.
+- Restrictive directory permissions can cause resource-level availability failures.
+- Permission corrections should avoid unnecessarily weakening security controls.
+- Mode 755 does not universally represent the minimum required permission configuration.
+- TCP acknowledgments do not independently establish successful application processing.
+- HTTP response delivery can succeed even when the requested resource remains inaccessible.
+- TCP segment boundaries do not necessarily correspond to HTTP message boundaries.
 - Repeating the original request provides meaningful post-resolution verification.
+- Expected response content provides additional evidence of successful resource restoration.
+- Packet-level conclusions should remain within the scope of the available evidence.
 
-## Skills Demonstrated
+---
+
+## 22. Skills Demonstrated
 
 - Structured network and application troubleshooting.
 - Linux web service administration.
+- Network connectivity and application-layer failure isolation.
+- TCP service availability verification.
 - HTTP request and response analysis.
 - HTTP status code interpretation.
+- HTTP 403 Forbidden and 200 OK comparison.
 - Nginx error log analysis.
-- Linux filesystem ownership and permission inspection.
+- Linux filesystem ownership inspection.
+- Linux filesystem permission analysis.
 - Numeric and symbolic permission interpretation.
 - Directory traversal troubleshooting.
 - Complete filesystem path inspection using namei.
-- Controlled permission correction.
-- TCP connection behavior analysis.
-- TCP sequence and acknowledgement number interpretation.
+- Controlled directory permission correction.
+- tcpdump packet capture.
 - Wireshark packet analysis.
-- HTTP header, payload, and response body analysis.
-- HTTP Content-Length verification.
 - Host-level and packet-level evidence correlation.
 - Evidence-based root-cause identification.
 - Least-privilege security considerations.
-- Post-resolution verification.
-- Technical incident documentation.
+- Post-resolution HTTP verification.
+- Expected application content verification.
+- Structured troubleshooting ticket documentation.
 
-## Portfolio Evidence
+### Supplementary Technical Analysis Topics
+
+The ticket also includes supporting technical references covering:
+
+- TCP connection establishment.
+- TCP sequence and acknowledgment principles.
+- TCP connection termination.
+- HTTP request and response message structure.
+- HTTP header interpretation.
+- HTTP Content-Length interpretation.
+- HTTP connection persistence.
+- HTTP message and TCP segment boundaries.
+- Captured frame length interpretation.
+- Packet timing interpretation.
+- HTTP confidentiality, integrity, and availability considerations.
+
+These supplementary topics are distinguished from packet-specific observations established by the original guided troubleshooting documentation.
+
+---
+
+## 23. Portfolio Evidence
 
 | Evidence | Description |
 |---|---|
@@ -866,30 +1299,129 @@ These recommendations are supplementary security considerations rather than addi
 | Screenshot #10 | HTTP Permission Root Cause and Repair |
 | Screenshot #11 | HTTP 403 Forbidden Packet Analysis (Linux + Wireshark) |
 | Screenshot #12 | Successful HTTP 200 OK Verification (Linux + Wireshark) |
-| Scenario_04_HTTP_403_Forbidden_Failure.pcap | HTTP request and 403 Forbidden response with successful TCP establishment and termination |
+| `Scenario_04_HTTP_403_Forbidden_Failure.pcap` | Failed HTTP resource-access exchange containing the documented HTTP 403 response |
 
-The screenshot descriptions and numbering follow the original portfolio documentation.
+The screenshot descriptions and numbering follow the original guided troubleshooting documentation.
 
-The standalone failure PCAP is available for supplementary analysis.
+The failure PCAP filename follows the existing repository documentation.
 
-A standalone success PCAP is not available in the current guided capture collection.
+### Standalone PCAP Availability
 
-The repaired HTTP exchange is supported by the original incident documentation and associated screenshot evidence.
+The original repository Markdown identifies a standalone failure PCAP for supplementary packet analysis.
 
-Screenshot review and PCAP publication remain deferred.
+It also states that a standalone successful HTTP PCAP was unavailable in the guided capture collection.
 
-## Final Status
+The successful HTTP exchange is supported by the original guided troubleshooting documentation and associated screenshot references.
 
-The guided troubleshooting exercise was completed successfully.
+No separate successful HTTP PCAP is added to the evidence inventory without verification.
 
-The restrictive directory permissions were identified and corrected, and access to the expected web resource was restored according to the original incident documentation.
+### Evidence Verification Status
 
-Supplementary packet analysis confirmed successful TCP establishment, HTTP request delivery, an HTTP 403 Forbidden response, complete TCP acknowledgement of the response data, and orderly TCP termination during the original failure condition.
+| Evidence Component | Status |
+|---|---|
+| Original Guided Troubleshooting Documentation | Reviewed |
+| Repository Markdown | Reviewed and Updated |
+| Screenshot #9 | Visual verification pending |
+| Screenshot #10 | Visual verification pending |
+| Screenshot #11 | Visual verification pending |
+| Screenshot #12 | Visual verification pending |
+| Failed HTTP PCAP | Raw packet verification pending |
+| Standalone Successful HTTP PCAP | Not listed as available in the original guided capture collection |
+| PCAP Confidentiality Review | Pending |
+| PCAP Integrity Verification | Pending |
+| PCAP Publication Suitability | Pending |
 
-The incident demonstrates the importance of correlating application-layer packet evidence with server logs and Linux filesystem permissions when troubleshooting web resource-access failures.
+No standalone PCAP or PCAPNG files were present in the supplied master and repository ZIP archives during the documentation review.
 
-## Related Documentation
+The current availability and contents of the original standalone failure capture require separate verification.
+
+The historical supplementary packet analysis remains preserved in the original repository Markdown contained in the supplied repository ZIP.
+
+Screenshot and PCAP publication remain subject to the separate evidence verification process.
+
+---
+
+## 24. Source Documentation
+
+This ticket is based on the original Homelab 2 documentation:
+
+- `Wireshark_Guided_Incident_Documentation_FINAL.docx`
+
+The original guided troubleshooting document establishes:
+
+- The reported HTTP resource-access failure.
+- Operational network connectivity.
+- TCP/80 accessibility.
+- Nginx service availability.
+- The use of curl to reproduce the failure.
+- The use of tcpdump and Wireshark.
+- The GET /scenario04/ HTTP/1.1 request.
+- The HTTP/1.1 403 Forbidden response.
+- The Nginx error log inspection.
+- The operating system permission-denied error.
+- The affected directory and requested file.
+- The use of ls and namei -l.
+- The original root:root directory ownership.
+- The original mode 700 directory permissions.
+- The Nginx worker directory traversal failure.
+- The documented chmod 755 corrective command.
+- The documented namei -l verification command.
+- The successful subsequent HTTP request.
+- The HTTP/1.1 200 OK response.
+- The expected Scenario 04 HTTP Test content.
+- Successful resource-access restoration.
+- Portfolio screenshot references #9 through #12.
+
+Standard protocol explanations, reconstructed commands, supplementary diagnostic references, display filters, and security recommendations are distinguished from explicitly documented troubleshooting actions and packet observations.
+
+Exact packet-specific measurements requiring raw PCAP verification are not presented as independently verified evidence.
+
+---
+
+## 25. Related Documentation
 
 - [Guided Linux and Wireshark Troubleshooting](README.md)
 - [Foundational Wireshark Exercises](../foundational-exercises/README.md)
+- [FND-001 — HTTP Success](../foundational-exercises/FND-001-http-success.md)
+- [INC-001 — TCP Service Unreachable](INC-001-tcp-service-unreachable.md)
+- [INC-002 — DNS Resolution Failure](INC-002-dns-resolution-failure.md)
+- [INC-003 — SSH Public-Key Authentication Failure](INC-003-ssh-authentication-failure.md)
 - [Linux and Wireshark Troubleshooting](../README.md)
+
+---
+
+## 26. Final Status
+
+**Ticket Status:** Completed — Resolution Verified
+
+**Classification:** Guided Troubleshooting
+
+**Environment:** Controlled Linux Homelab
+
+**Root Cause:** Restrictive directory permissions preventing the Nginx worker process from traversing /var/www/html/scenario04
+
+**Basic Network Connectivity:** Operational
+
+**TCP/80 Availability:** Operational
+
+**Nginx Service Availability:** Operational
+
+**Original HTTP Response:** 403 Forbidden
+
+**Original Directory Permissions:** 700
+
+**Corrected Directory Permissions:** 755
+
+**Complete Filesystem Path Verification:** Completed
+
+**Post-Resolution HTTP Response:** 200 OK
+
+**Expected Web Content:** Returned
+
+**Resource Availability:** Restored
+
+**Technical Outcome:** The restrictive directory permissions were identified through Nginx error log analysis and Linux filesystem inspection. The affected directory permissions were corrected from 700 to 755, the complete resource path was verified, and access to the expected web content was successfully restored.
+
+This ticket demonstrates structured, evidence-based troubleshooting of HTTP resource-access failures through application-layer packet analysis, Nginx error log inspection, Linux filesystem permission analysis, corrective configuration changes, and post-resolution verification.
+
+It represents a completed guided homelab troubleshooting exercise rather than an independent or production incident.
