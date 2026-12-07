@@ -2,9 +2,16 @@
 
 ## Objective
 
-Analyze a successful TCP and HTTP conversation between two Ubuntu Server virtual machines to establish a known-good reference for network connectivity, TCP session establishment, application-layer communication, and connection termination.
+Analyze a successful TCP and HTTP conversation between two Ubuntu Server virtual machines to establish a known-good reference for:
 
-This exercise is part of the completed Wireshark foundational packet analysis activities performed before the guided and independent troubleshooting tickets.
+- TCP connection establishment.
+- HTTP request and response communication.
+- Application-layer connectivity verification.
+- HTTP response-time analysis.
+- Orderly TCP connection termination.
+- Wireshark packet inspection and display filtering.
+
+This exercise is part of the completed Wireshark foundational packet analysis activities.
 
 ---
 
@@ -17,33 +24,75 @@ This exercise is part of the completed Wireshark foundational packet analysis ac
 | Client TCP Port | 45888 |
 | Server | Ubuntu-Server02 |
 | Server IPv4 Address | 192.168.50.20 |
-| Destination TCP Port | 80 |
+| Server TCP Port | 80 |
 | Web Server | Nginx 1.24.0 (Ubuntu) |
 | HTTP Client | curl 8.5.0 |
+| Virtualization Platform | Oracle VirtualBox |
+| Packet Capture Tool | tcpdump |
 | Packet Analysis Tool | Wireshark |
-| Analysis Workstation | Windows Host |
+
+The Nginx and curl versions represent the software identifiers observed in the captured HTTP headers.
+
+---
+
+## Capture Generation
+
+The Linux Command Reference documents the following command for saving an HTTP conversation between Server01 and Server02:
+
+```bash
+sudo tcpdump -nni enp0s8 'host 192.168.50.10 and tcp port 80' -c 10 -w ~/lab-http.pcap
+```
+
+### Capture Command Breakdown
+
+| Component | Purpose |
+|---|---|
+| `sudo` | Execute with elevated privileges |
+| `tcpdump` | Capture network packets |
+| `-nn` | Disable address and service-name resolution |
+| `-i enp0s8` | Select the internal network interface |
+| `host 192.168.50.10` | Match traffic involving Server01 |
+| `tcp port 80` | Match TCP traffic involving port 80 |
+| `-c 10` | Stop after processing ten matching packets |
+| `-w ~/lab-http.pcap` | Save captured packets to the specified file |
+
+The capture filter restricts recorded traffic to TCP/80 communication involving Server01.
+
+### Capture File Inspection
+
+The Linux Command Reference also documents the following capture inspection commands:
+
+```bash
+ls -lh ~/lab-http.pcap
+file ~/lab-http.pcap
+sudo tcpdump -nn -r ~/lab-http.pcap
+sudo tcpdump -nn -r ~/lab-http.pcap 'tcp dst port 80'
+```
+
+These commands support capture file inspection, format identification, offline packet reading, and destination-port filtering.
+
+The saved Linux packet capture was imported into Wireshark on the Windows host workstation for detailed analysis.
 
 ---
 
 ## Capture Details
 
-| Attribute | Value |
+| Attribute | Documented Value |
 |---|---|
-| Exercise Classification | Foundational Packet Analysis |
-| Original Capture Filename | lab-http.pcap |
+| Historical Capture Filename | lab-http.pcap |
 | Standardized Portfolio Filename | Foundation_01_HTTP_Success_Server01_Server02.pcap |
 | Packets Captured | 10 |
-| Documented Capture Duration | Approximately 0.040 seconds |
+| Capture Duration | Approximately 0.040 seconds |
 | Network Protocol | IPv4 |
 | Transport Protocol | TCP |
 | Application Protocol | HTTP/1.1 |
 | Observed HTTP Status | 200 OK |
+| Client Endpoint | 192.168.50.10:45888 |
+| Server Endpoint | 192.168.50.20:80 |
 
-The saved Linux packet capture was imported into Wireshark on the Windows host workstation for detailed analysis.
+All ten packets belong to the documented TCP conversation between the two lab servers.
 
-The original lab documentation identifies `lab-http.pcap` as the historical filename used during the analysis and records the standardized filename in the foundation capture inventory.
-
-All ten packets were classified as TCP at the transport layer, including packets carrying HTTP application-layer data.
+The capture includes TCP connection establishment, HTTP communication, and connection termination.
 
 ---
 
@@ -52,39 +101,67 @@ All ten packets were classified as TCP at the transport layer, including packets
 ### Complete TCP and HTTP Conversation
 
 | Packet | Source | Destination | Observed Behavior |
-|---:|---|---|---|
-| 1 | Server01 | Server02 | SYN — Connection initiation |
-| 2 | Server02 | Server01 | SYN, ACK — Connection response |
-| 3 | Server01 | Server02 | ACK — Handshake completion |
+|---|---|---|---|
+| 1 | Server01 | Server02 | SYN |
+| 2 | Server02 | Server01 | SYN, ACK |
+| 3 | Server01 | Server02 | ACK |
 | 4 | Server01 | Server02 | HTTP GET / |
-| 5 | Server02 | Server01 | ACK — Request data acknowledgment |
+| 5 | Server02 | Server01 | ACK |
 | 6 | Server02 | Server01 | HTTP/1.1 200 OK |
-| 7 | Server01 | Server02 | ACK — Response data acknowledgment |
-| 8 | Server01 | Server02 | FIN, ACK — Client initiates connection closure |
-| 9 | Server02 | Server01 | FIN, ACK — Server acknowledges and closes |
-| 10 | Server01 | Server02 | ACK — Final acknowledgment |
+| 7 | Server01 | Server02 | ACK |
+| 8 | Server01 | Server02 | FIN, ACK |
+| 9 | Server02 | Server01 | FIN, ACK |
+| 10 | Server01 | Server02 | ACK |
 
-The documented packet sequence demonstrates three primary communication stages:
+The documented packet sequence establishes a complete successful TCP and HTTP conversation.
 
-- TCP connection establishment.
-- HTTP application-layer communication.
-- Orderly TCP connection termination.
+### Communication Flow
 
-### TCP Three-Way Handshake
+```text
+Server01                         Server02
+192.168.50.10:45888              192.168.50.20:80
+
+    SYN -------------------------->
+        <------------------ SYN, ACK
+    ACK -------------------------->
+
+    HTTP GET / ------------------->
+        <----------------------- ACK
+        <------------- HTTP 200 OK
+    ACK -------------------------->
+
+    FIN, ACK --------------------->
+        <------------------ FIN, ACK
+    ACK -------------------------->
+```
+
+---
+
+## TCP Three-Way Handshake
 
 Packets 1–3 demonstrate successful TCP connection establishment.
 
-1. Server01 initiates the connection by sending a SYN to Server02 on TCP port 80.
-2. Server02 responds with SYN/ACK.
-3. Server01 acknowledges the response with an ACK.
+| Packet | TCP Flags | Purpose |
+|---|---|---|
+| 1 | SYN | Client initiates the connection |
+| 2 | SYN, ACK | Server acknowledges the client SYN and sends its own SYN |
+| 3 | ACK | Client acknowledges the server SYN |
 
-The completed handshake confirms that TCP communication was successfully established between the observed endpoints.
+Server01 initiated the connection using temporary client port 45888 and destination TCP port 80.
 
-Successful TCP connection establishment does not independently confirm that the application can process requests or return the expected content.
+Server02 responded from TCP port 80.
 
-### HTTP Request Analysis
+The completed three-way handshake establishes successful TCP connection establishment between the observed endpoints.
+
+A successful TCP handshake does not independently establish that the application can process requests correctly.
+
+---
+
+## HTTP Request Analysis
 
 Packet 4 contains the HTTP request generated by curl.
+
+The original Foundation documentation records the following request fields:
 
 ```http
 GET / HTTP/1.1
@@ -93,15 +170,28 @@ User-Agent: curl/8.5.0
 Accept: */*
 ```
 
-The client requests the root resource from the Nginx web server using HTTP/1.1.
+### HTTP Request Fields
 
-The request demonstrates application-layer communication over the established TCP connection.
+| Field | Interpretation |
+|---|---|
+| GET | Request retrieval of a resource |
+| / | Root resource path |
+| HTTP/1.1 | HTTP protocol version |
+| Host | Requested server address |
+| User-Agent | HTTP client software identifier |
+| Accept | Indicates that any media type is acceptable |
 
-### HTTP Response Analysis
+The client requested the root resource from the Nginx web server using HTTP/1.1.
+
+Packet 5 contains the server's TCP acknowledgment following the request.
+
+---
+
+## HTTP Response Analysis
 
 Packet 6 contains the successful HTTP response.
 
-Selected response headers documented in the original lab reference:
+The original Foundation documentation records the following response fields:
 
 ```http
 HTTP/1.1 200 OK
@@ -110,239 +200,253 @@ Content-Type: text/html
 Content-Length: 45
 ```
 
-The HTTP 200 OK status indicates that the observed HTTP request succeeded.
+### HTTP Response Fields
 
-The Content-Length header identifies the declared response body length as 45 bytes.
+| Field | Interpretation |
+|---|---|
+| HTTP/1.1 | HTTP protocol version |
+| 200 OK | The observed request succeeded |
+| Server | Reported web server software identifier |
+| Content-Type | Response body media type |
+| Content-Length | Advertised response body length of 45 bytes |
 
-The returned Nginx webpage content was inspected using Follow TCP Stream, providing additional application-layer evidence of successful communication.
+The HTTP 200 OK response confirms that the web server successfully processed the observed request.
 
-### HTTP Response-Time Analysis
+The returned Nginx webpage content was inspected using Wireshark's Follow TCP Stream feature.
 
-Wireshark correlated the HTTP response with request frame 4 and reported an approximately 1.853 ms request-to-response interval.
+The successful response and returned webpage content provide application-layer evidence beyond basic TCP connectivity.
 
-This measurement represents the observed interval between the HTTP request and its corresponding response.
+Packet 7 contains the client's TCP acknowledgment following the response.
 
-It may include:
+---
+
+## HTTP Response-Time Analysis
+
+Wireshark correlated the HTTP response with request frame 4 and displayed an approximately 1.853 ms request-to-response interval.
+
+| Measurement | Documented Value |
+|---|---|
+| HTTP Request Frame | 4 |
+| HTTP Response Frame | 6 |
+| Request-to-Response Interval | Approximately 1.853 ms |
+| Complete Capture Duration | Approximately 0.040 seconds |
+
+The measured response interval represents the elapsed time between the observed HTTP request and its corresponding response at the capture point.
+
+The interval may include:
 
 - Network transit time.
-- Server processing time.
-- Application response generation.
+- Server-side request processing.
+- Other delays associated with the observed communication.
 
-The observed response interval should not be interpreted as pure network latency.
+The measurement should not be interpreted as pure network latency or isolated server processing time.
 
-The overall documented capture duration of approximately 0.040 seconds represents the interval between the first and last recorded packets.
+A single successful HTTP transaction does not establish long-term application performance or availability.
 
-Capture duration and HTTP request-to-response time are separate measurements.
+---
 
-### TCP Connection Termination
+## TCP Connection Termination
 
 Packets 8–10 demonstrate orderly TCP connection termination.
 
-1. Server01 sends FIN/ACK to initiate connection closure.
-2. Server02 acknowledges the client's FIN and sends its own FIN in the same segment.
-3. Server01 sends the final ACK.
+| Packet | TCP Flags | Observed Behavior |
+|---|---|---|
+| 8 | FIN, ACK | Client initiates connection closure |
+| 9 | FIN, ACK | Server acknowledges the client FIN and sends its own FIN |
+| 10 | ACK | Client acknowledges the server FIN |
 
-The FIN/ACK exchange demonstrates orderly termination, with both endpoints closing their respective sending directions.
+Both endpoints close their respective sending directions through the FIN and ACK exchange.
 
-No TCP reset appears in the documented packet sequence.
+The documented ten-packet conversation contains no TCP reset.
+
+This provides a known-good reference for distinguishing orderly TCP termination from unexpected connection resets.
 
 ---
 
 ## Wireshark Analysis Techniques
 
-The following Wireshark panes were used during packet inspection:
+Three primary Wireshark panes were examined during the documented exercise.
 
-| Wireshark Pane | Analysis Performed |
+| Pane | Purpose |
 |---|---|
-| Packet List | Reviewed packet numbers, timestamps, endpoints, protocols, lengths, and packet summaries |
-| Packet Details | Inspected Ethernet, IPv4, TCP, and HTTP protocol fields |
-| Packet Bytes | Examined the raw bytes associated with selected packets |
+| Packet List | Review packet numbers, timestamps, endpoints, protocols, lengths, and packet summaries |
+| Packet Details | Inspect Ethernet, IPv4, TCP, and HTTP protocol fields |
+| Packet Bytes | Examine the raw bytes associated with the selected packet |
 
-These panes provided complementary views of the captured network communication, allowing packet summaries to be correlated with individual protocol fields and raw packet contents.
+These panes provide different levels of visibility into the captured network communication.
 
 ### Follow TCP Stream
 
-Follow TCP Stream was used to reconstruct the observed TCP byte stream in both communication directions and inspect the application-layer conversation.
+Wireshark's Follow TCP Stream feature was used to reconstruct the HTTP application conversation.
 
-The analysis included:
+The reconstructed conversation displayed:
 
 - HTTP request headers.
 - HTTP response headers.
 - Returned Nginx webpage content.
 
-Because the communication used HTTP without TLS encryption, readable application-layer content was visible within the captured TCP stream.
+Because the captured communication used unencrypted HTTP, the application-layer content was visible within the reconstructed TCP stream.
 
-This demonstrates the visibility of unencrypted HTTP communication and provides a useful comparison with encrypted application protocols such as SSH.
+This demonstrates the difference between inspecting plaintext HTTP traffic and inspecting encrypted application communication without the necessary decryption material.
 
 ---
 
 ## Wireshark Display Filters
 
+The original Foundation documentation identifies the following useful display filters:
+
 | Display Filter | Purpose |
 |---|---|
 | `tcp` | Display TCP traffic |
 | `http` | Display packets decoded as HTTP |
-| `ip.addr == 192.168.50.10 && ip.addr == 192.168.50.20` | Display IPv4 traffic involving both lab server addresses |
-| `tcp.port == 80` | Display TCP traffic with source or destination port 80 |
+| `ip.addr == 192.168.50.10 && ip.addr == 192.168.50.20` | Display IP traffic involving both lab servers |
+| `tcp.port == 80` | Display TCP traffic involving port 80 |
 
-Additional filtering practice included traffic direction, TCP flags, IP addresses, and logical operators.
+Additional documented filtering practice included:
 
-The combined IPv4 address filter identifies traffic involving both lab server addresses regardless of communication direction. It does not exclusively identify HTTP traffic.
+- Source and destination IP addresses.
+- Traffic direction.
+- TCP source and destination ports.
+- TCP flags.
+- HTTP protocol identification.
+- Logical operators.
 
-The TCP port filter identifies traffic involving port 80 but does not independently establish that every matching packet contains HTTP application data.
+### Supplementary Diagnostic Filters
+
+| Display Filter | Purpose |
+|---|---|
+| `ip.src == 192.168.50.10` | Display IPv4 traffic sourced from Server01 |
+| `ip.dst == 192.168.50.20` | Display IPv4 traffic destined for Server02 |
+| `tcp.dstport == 80` | Display TCP traffic destined for port 80 |
+| `tcp.srcport == 80` | Display TCP traffic originating from port 80 |
+| `tcp.flags.syn == 1 && tcp.flags.ack == 0` | Display SYN packets without the ACK flag |
+| `tcp.flags.syn == 1 && tcp.flags.ack == 1` | Display SYN/ACK packets |
+| `http.request.method == "GET"` | Display HTTP GET requests |
+| `http.response.code == 200` | Display HTTP 200 responses |
+| `tcp.flags.fin == 1` | Display TCP packets with the FIN flag set |
+| `tcp.flags.reset == 1` | Display TCP packets with the RST flag set |
+
+These supplementary filters provide reusable diagnostic references.
+
+They are not presented as exact filter expressions confirmed to have been executed during the original exercise.
 
 Display filters change which recorded packets are displayed without modifying the original capture.
+
+Capture filters determine which packets are selected for recording during capture generation.
 
 ---
 
 ## Findings
 
-The documented packet capture demonstrated:
+The original documented packet analysis demonstrated:
 
+- A complete ten-packet TCP and HTTP conversation.
 - Successful TCP three-way handshake.
-- Successful HTTP request and response communication.
-- HTTP 200 OK returned by the Nginx web server.
-- Inspection of the returned lab webpage content.
-- Correlation between the HTTP request and response.
-- An observed HTTP request-to-response interval of approximately 1.853 ms.
+- Client communication from TCP port 45888.
+- Server communication through TCP port 80.
+- Successful HTTP GET request.
+- HTTP/1.1 200 OK response.
+- Identification of HTTP request and response headers.
+- An advertised HTTP response body length of 45 bytes.
+- Successful retrieval of the Nginx webpage.
+- HTTP request and response correlation.
+- An approximately 1.853 ms request-to-response interval.
 - Visibility of unencrypted HTTP application data.
 - Orderly TCP connection termination.
+- Wireshark packet inspection and display filtering.
+- TCP stream reconstruction.
 
 The observed traffic establishes a known-good reference for successful HTTP communication between the two lab servers.
 
 ---
 
-## Evidence Scope and Verification
-
-The original Wireshark Foundation documentation supports the capture inventory, packet sequence, communication endpoints, selected HTTP headers, reported response interval, and successful application-layer communication.
-
-Additional packet-level details recorded in the earlier Markdown version are retained below for reference pending final verification against the original PCAP.
-
-### Previously Recorded Packet Timestamps
-
-| Packet | Relative Time (ms) |
-|---:|---:|
-| 1 | 0.000 |
-| 2 | 0.034 |
-| 3 | 0.358 |
-| 4 | 37.350 |
-| 5 | 37.364 |
-| 6 | 39.203 |
-| 7 | 39.339 |
-| 8 | 39.563 |
-| 9 | 39.600 |
-| 10 | 39.714 |
-
-Relative timestamps are measured from the first captured packet.
-
-The previously recorded timestamps are mathematically consistent with the documented HTTP response interval:
-
-```text
-39.203 ms - 37.350 ms = 1.853 ms
-```
-
-The previously recorded capture duration is also consistent with the rounded duration documented in the original lab reference:
-
-```text
-39.714 ms = 0.039714 seconds
-Approximately 0.040 seconds
-```
-
-The individual timestamps and exact capture duration remain subject to raw PCAP verification.
-
-### Additional Previously Recorded Packet Fields
-
-The earlier Markdown version also recorded:
-
-- PSH and ACK flags in packets 4 and 6.
-- `Connection: keep-alive` in the HTTP response.
-- `Accept-Ranges: bytes` in the HTTP response.
-
-These details remain subject to raw PCAP verification.
-
-An HTTP keep-alive header, if confirmed, would not contradict the documented TCP connection termination. Persistent HTTP connections permit connection reuse but do not require either endpoint to keep the connection open indefinitely.
-
-### Previously Recorded HTTP Response Body
-
-The earlier Markdown version recorded the following HTML content:
-
-```html
-<h1>Ubuntu-Server02 - Lab 2 Web Service</h1>
-```
-
-The displayed HTML contains 44 ASCII bytes. With one trailing LF newline, the total would be 45 bytes, consistent with the documented Content-Length header.
-
-The exact response body and line ending remain subject to raw PCAP verification.
-
-### Evidence Limitations
-
-The documented observations establish successful communication for the specific captured HTTP conversation.
-
-They do not independently establish:
-
-- Availability of every network service on Server02.
-- Accessibility of every web resource.
-- Correct operation of every application function.
-- Absence of unrelated network or infrastructure faults.
-
-A packet capture establishes network behavior observed at its capture location and should be correlated with host-side evidence when investigating broader infrastructure or application problems.
-
----
-
 ## Troubleshooting Relevance
 
-This capture provides a known-good baseline for differentiating successful application communication from common network and service failures, including:
+This capture provides a baseline for differentiating successful application communication from common network and service failures.
 
-| Failure Condition | Diagnostic Relevance |
+| Observed Behavior | Troubleshooting Interpretation |
 |---|---|
-| TCP Connection Timeout | Compare unanswered SYN attempts with successful connection establishment |
-| TCP Connection Refusal | Compare TCP reset behavior with a successful handshake |
-| Failed TCP Connection Establishment | Identify the missing or unsuccessful handshake stage |
-| HTTP Application-Layer Error | Distinguish transport connectivity from unsuccessful application requests |
-| Unexpected TCP Connection Termination | Compare abnormal termination with the documented orderly FIN/ACK exchange |
+| SYN without a corresponding response | Investigate reachability, filtering, packet loss, or destination availability |
+| SYN followed by RST/ACK | Investigate closed ports or active connection rejection |
+| Completed TCP handshake | TCP connection establishment succeeded |
+| HTTP 200 OK with expected content | The observed application request succeeded |
+| HTTP 403 Forbidden | Investigate authorization, permissions, or application access restrictions |
+| HTTP 404 Not Found | Investigate resource paths and application configuration |
+| Unexpected TCP reset | Investigate connection rejection or abrupt termination |
+| FIN and ACK exchange | Evidence of orderly TCP connection termination |
 
-A successful TCP handshake confirms transport-layer connectivity for the observed connection but does not independently establish successful application-layer communication.
+These patterns provide diagnostic clues rather than definitive root-cause identification without supporting evidence.
 
-The HTTP response status and returned webpage content provide additional evidence that the observed application request succeeded.
+### Complementary Linux Diagnostics
 
-When troubleshooting similar failures, packet-level observations should be correlated with relevant Linux-side evidence, including:
+| Diagnostic Command | Purpose |
+|---|---|
+| `ip addr show` | Verify interface addressing |
+| `ip link show` | Inspect interface state |
+| `ip route get 192.168.50.20` | Inspect the selected route toward Server02 |
+| `ip neigh show` | Inspect neighbor resolution |
+| `ping -c 4 192.168.50.20` | Test IPv4 network reachability |
+| `nc -zv 192.168.50.20 80` | Test remote TCP/80 connectivity |
+| `curl -v http://192.168.50.20` | Inspect HTTP communication |
+| `sudo ss -lntp 'sport = :80'` | Inspect local TCP/80 listening sockets |
+| `systemctl status nginx` | Inspect Nginx service status |
+| `sudo ufw status verbose` | Inspect host-based firewall policy |
+| `sudo tail -n 10 /var/log/nginx/access.log` | Inspect recent HTTP request records |
+| `sudo tail -n 10 /var/log/nginx/error.log` | Inspect recent Nginx error records |
 
-- IP address and interface configuration.
-- Routing and neighbor state.
-- Listening TCP sockets.
-- Application service status.
-- Firewall configuration.
-- Application and system logs.
+These commands provide supplementary host-level and application-level diagnostic references.
 
-These diagnostic checks represent general troubleshooting guidance rather than additional actions claimed as part of this foundational exercise.
+They are not presented as additional troubleshooting steps performed during this foundational packet analysis exercise.
 
 ---
 
 ## Skills Demonstrated
 
-- Wireshark packet inspection and display filtering.
-- Ethernet, IPv4, TCP, and HTTP protocol analysis.
-- Source and destination endpoint identification.
+- Linux packet capture using tcpdump.
+- Saved packet capture inspection.
+- Wireshark packet analysis.
 - TCP three-way handshake analysis.
-- TCP flag interpretation.
+- TCP source and destination port identification.
 - HTTP request and response analysis.
-- HTTP header inspection.
-- Request-to-response timing analysis.
+- HTTP header interpretation.
+- HTTP response status interpretation.
+- Application-layer connectivity verification.
+- HTTP response-time analysis.
+- TCP connection termination analysis.
+- Wireshark display filtering.
 - TCP stream reconstruction.
-- Unencrypted application-layer traffic inspection.
-- Orderly TCP connection termination analysis.
-- Transport-layer and application-layer troubleshooting.
-- Evidence-based technical documentation.
+- Plaintext application protocol inspection.
+- Evidence-based network troubleshooting.
+- Structured technical documentation.
 
 ---
 
 ## Key Troubleshooting Takeaway
 
-Verify both transport-layer connectivity and application-layer behavior before concluding that a network service is operational.
+Verify IP addressing, interface state, routing, and neighbor resolution before investigating higher-layer connectivity problems.
 
-A completed TCP handshake establishes a working TCP connection, while a successful HTTP response and expected application content provide evidence that the observed application request succeeded.
+A completed TCP handshake establishes successful TCP connection establishment but does not independently confirm application functionality.
 
-Packet-level observations should be correlated with system and service diagnostics when investigating the underlying cause of a network or application failure.
+Inspect the application response status and returned content to determine whether the observed request succeeded.
+
+Distinguish the response time of an individual application transaction from the complete packet capture duration.
+
+Correlate packet-level observations with service state, listening sockets, firewall configuration, and application logs when investigating network or service failures.
+
+---
+
+## Source Documentation
+
+This exercise is based on the original Homelab 2 documentation:
+
+- `Lab_2_Wireshark_Foundation(1).docx`
+- `Linux_Command_Reference_FINAL.docx`
+
+The documented packet sequence, communication endpoints, HTTP headers, response interval, capture duration, and analysis techniques are based on the original Foundation document.
+
+The capture command and capture inspection references are supported by the original Linux Command Reference.
+
+Supplementary diagnostic examples are distinguished from documented exercise execution.
 
 ---
 
@@ -352,8 +456,14 @@ Packet-level observations should be correlated with system and service diagnosti
 
 **Classification:** Foundational Packet Analysis
 
+**TCP Connection Establishment:** Verified
+
+**HTTP Application Communication:** Verified
+
+**TCP Connection Termination:** Verified
+
 **Technical Outcome:** Successful TCP and HTTP communication analyzed and documented.
 
-**Evidence Verification:** Original lab documentation reviewed. Additional packet-level fields, exact timestamps, response body details, and capture filename equivalence remain pending raw PCAP verification.
+This exercise establishes a known-good packet analysis reference for subsequent Linux and Wireshark troubleshooting activities.
 
-This exercise establishes a known-good HTTP communication baseline and is not classified as a guided or independent troubleshooting ticket.
+It is not classified as a guided or independent troubleshooting ticket.
