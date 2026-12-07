@@ -2,11 +2,20 @@
 
 ## Objective
 
-Analyze an SSH connection between two Ubuntu Server virtual machines to understand TCP connection establishment, SSH protocol identification, cryptographic algorithm negotiation, key exchange, and encrypted application communication.
+Analyze a successful SSH connection between two Ubuntu Server virtual machines to understand:
 
-Correlate packet-level observations with Linux authentication logs to establish a known-good reference for SSH connectivity and authentication troubleshooting.
+- TCP connection establishment.
+- SSH protocol identification.
+- Cryptographic algorithm negotiation.
+- SSH key exchange.
+- Transition to encrypted communication.
+- Encrypted application traffic.
+- Network and transport metadata visibility.
+- Linux authentication log correlation.
 
-This exercise is part of the completed Wireshark foundational packet analysis activities performed before the guided and independent troubleshooting tickets.
+Establish a known-good reference for SSH connectivity, negotiation, and authentication troubleshooting.
+
+This exercise is part of the completed Wireshark foundational packet analysis activities.
 
 ---
 
@@ -20,9 +29,10 @@ This exercise is part of the completed Wireshark foundational packet analysis ac
 | SSH Server | Ubuntu-Server02 |
 | Server IPv4 Address | 192.168.50.20/24 |
 | SSH Service Port | 22 |
-| SSH Protocol Version | 2.0 |
+| Advertised SSH Protocol Version | 2.0 |
 | Advertised SSH Implementation | OpenSSH 9.6p1 |
 | Advertised Ubuntu Package Revision | 3ubuntu13.19 |
+| Internal Network | labnet |
 | Virtualization Platform | Oracle VirtualBox |
 | Packet Capture Tool | tcpdump |
 | Packet Analysis Tool | Wireshark |
@@ -30,17 +40,18 @@ This exercise is part of the completed Wireshark foundational packet analysis ac
 
 Both virtual machines operate within the same private IPv4 subnet, 192.168.50.0/24.
 
+The advertised SSH software identifiers represent historical observations from the captured communication.
+
 ---
 
 ## Capture Details
 
-| Attribute | Value |
+| Attribute | Documented Value |
 |---|---|
-| Exercise Classification | Foundational Packet Analysis |
 | Historical Capture Filename | 05-ssh-encrypted-server01-server02.pcap |
 | Standardized Portfolio Filename | Foundation_05_SSH_Encrypted_Server01_Server02.pcap |
 | Packets Captured | 20 |
-| Documented Capture Duration | 0.220 seconds |
+| Capture Duration | 0.220 seconds |
 | Network Protocol | IPv4 |
 | Transport Protocol | TCP |
 | Application Protocol | SSH |
@@ -49,87 +60,87 @@ Both virtual machines operate within the same private IPv4 subnet, 192.168.50.0/
 | SSH Protocol Identification | Observed |
 | SSH Key Exchange | Observed |
 | Encrypted SSH Communication | Observed |
-| Complete TCP Connection Termination | Not established by the available documentation |
 
 A fresh SSH connection was generated from Server01 to Server02.
 
-The saved Linux packet capture was analyzed in Wireshark for detailed inspection of TCP connection behavior and SSH protocol communication.
+The original Foundation documentation confirms that the resulting capture was analyzed in Wireshark to examine TCP connection establishment, SSH negotiation, and encrypted communication.
 
-The original Foundation documentation identifies both the historical and standardized capture filenames.
+Both server IPv4 addresses appeared in all twenty captured packets.
 
-The exact capture duration of 0.220442 seconds recorded in the earlier Markdown and binary equivalence between the two capture filenames remain subject to raw PCAP verification.
+The exact capture command and capture interface are not established by the exercise-specific source documentation.
 
 ---
 
 ## Packet Analysis
 
-### Documented SSH Connection Progression
-
-The original Foundation documentation confirms the following protocol progression:
+### Documented SSH Communication Progression
 
 | Stage | Observed Behavior |
 |---|---|
-| TCP Connection Establishment | SYN, SYN/ACK, and ACK |
-| SSH Protocol Identification | Client and server identification strings |
-| Algorithm Negotiation | SSH Key Exchange Init messages |
-| Key Exchange | Diffie-Hellman key exchange |
-| Encryption Transition | NEWKEYS messages |
-| Encrypted Communication | Bidirectional encrypted SSH traffic |
-| Host-Level Authentication | Successful public-key authentication recorded in the Linux journal |
-| Session Establishment | Session-opening event recorded in the Linux journal |
+| 1 | TCP SYN |
+| 2 | TCP SYN/ACK |
+| 3 | TCP ACK |
+| 4 | SSH protocol identification |
+| 5 | SSH Key Exchange Init |
+| 6 | Key exchange identified in the original documentation as Diffie-Hellman |
+| 7 | SSH New Keys |
+| 8 | Encrypted SSH communication in both directions |
 
-The packet capture establishes the observed TCP and SSH protocol progression.
+These stages represent the documented protocol progression rather than a complete packet-by-packet reconstruction of all twenty captured packets.
 
-The Linux journal provides complementary evidence of successful user authentication and session establishment.
+### Communication Flow
 
-The complete 20-packet conversation recorded in the earlier Markdown is preserved in the Evidence Scope and Verification section.
+```text
+Server01                         Server02
+192.168.50.10:45868              192.168.50.20:22
 
-### TCP Segment and SSH Message Boundaries
+    SYN -------------------------->
+        <------------------ SYN, ACK
+    ACK -------------------------->
 
-TCP provides a reliable byte stream rather than preserving application-layer message boundaries.
+    SSH Protocol Identification
+        <------------------------->
 
-A TCP segment can contain multiple SSH protocol messages, and an SSH message can span multiple TCP segments.
+    SSH Key Exchange Initialization
+        <------------------------->
 
-The TCP PSH flag does not independently identify the beginning or end of an SSH message.
+    SSH Key Exchange
+        <------------------------->
 
-Application-layer message boundaries must be interpreted using the SSH protocol structure and, when necessary, TCP stream reassembly.
+    SSH NEWKEYS
+        <------------------------->
 
-Locally captured TCP segments may also reflect network interface offloading, receive aggregation, or virtualization behavior rather than individual physical on-wire Ethernet frames.
+    Encrypted SSH Communication
+        <------------------------->
+```
+
+The diagram illustrates the documented communication stages without assigning unsupported packet numbers, timestamps, or individual message lengths.
 
 ---
 
 ## TCP Connection Establishment
 
-The original Foundation documentation explicitly confirms the TCP three-way handshake at the beginning of the capture.
+The beginning of the capture demonstrates a successful TCP three-way handshake.
 
-| Packet | TCP Flags | Direction |
-|---|---|---|
-| 1 | SYN | 192.168.50.10:45868 to 192.168.50.20:22 |
-| 2 | SYN, ACK | 192.168.50.20:22 to 192.168.50.10:45868 |
-| 3 | ACK | 192.168.50.10:45868 to 192.168.50.20:22 |
+| Stage | TCP Flags | Source | Destination |
+|---|---|---|---|
+| 1 | SYN | 192.168.50.10:45868 | 192.168.50.20:22 |
+| 2 | SYN, ACK | 192.168.50.20:22 | 192.168.50.10:45868 |
+| 3 | ACK | 192.168.50.10:45868 | 192.168.50.20:22 |
 
-Server01 initiates the connection using temporary client TCP port 45868 and destination TCP port 22.
+Server01 initiated the connection using temporary TCP port 45868 and destination TCP port 22.
 
-Server02 responds with SYN/ACK, and Server01 completes the handshake with an ACK.
+Server02 responded with SYN/ACK, and Server01 completed the handshake with an ACK.
 
-The completed handshake demonstrates successful TCP connection establishment between the observed endpoints.
+The completed handshake establishes successful TCP connection establishment between the observed endpoints.
 
-However, successful TCP connection establishment does not independently confirm:
-
-- Successful SSH protocol identification.
-- Compatible cryptographic algorithm negotiation.
-- Successful SSH key exchange.
-- Successful server identity verification.
-- Successful user authentication.
-- Successful session establishment.
-
-These are separate stages of SSH communication that require additional evidence.
+Successful TCP connectivity does not independently establish successful SSH negotiation, server identity verification, or user authentication.
 
 ---
 
 ## SSH Protocol Identification
 
-The original Foundation documentation records the SSH identification strings exchanged by the client and server.
+The original Foundation capture inventory records the following SSH identification strings.
 
 ### Client Identification
 
@@ -143,538 +154,424 @@ SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.19
 SSH-2.0-OpenSSH_9.6p1 Ubuntu-3ubuntu13.19
 ```
 
-Both endpoints advertise SSH protocol version 2.0 and the same OpenSSH implementation and Ubuntu package revision.
+Both endpoints advertised the same SSH protocol version, OpenSSH implementation, and Ubuntu package revision.
 
-| Attribute | Advertised Value |
+### Identification String Interpretation
+
+| Component | Meaning |
 |---|---|
-| SSH Protocol Version | 2.0 |
-| SSH Implementation | OpenSSH |
-| OpenSSH Version | 9.6p1 |
-| Ubuntu Package Revision | 3ubuntu13.19 |
+| SSH-2.0 | Advertised SSH protocol version |
+| OpenSSH_9.6p1 | Advertised OpenSSH software version |
+| Ubuntu-3ubuntu13.19 | Advertised Ubuntu package revision |
 
-These identification strings are exchanged before the initial negotiated encryption keys become active and are visible in plaintext within the capture.
+SSH identification strings are exchanged before encrypted SSH binary packet communication begins.
 
-### Identification Message Length
+These strings are therefore visible in plaintext within the capture.
 
-The displayed identification string contains 41 ASCII bytes.
-
-Including the terminating carriage return and line feed produces an expected identification message length of 43 bytes.
-
-| Component | Length |
-|---|---:|
-| Identification String | 41 bytes |
-| Carriage Return | 1 byte |
-| Line Feed | 1 byte |
-| Total Expected Length | 43 bytes |
-
-The earlier Markdown records 43-byte TCP payloads for both identification messages in packets 4 and 6.
-
-These measurements are mathematically consistent with the expected identification message length.
-
-However, an SSH identification message is not necessarily contained within exactly one TCP segment.
-
-The exact packet numbers, TCP payload lengths, and message boundaries remain subject to raw PCAP verification.
-
-### Advertised Software and Security Status
-
-SSH identification strings describe the software versions advertised by the endpoints.
-
-They do not independently establish:
-
-- The complete installed software configuration.
-- Whether all applicable security updates have been installed.
-- Whether the advertised version accurately represents the underlying implementation.
-- Whether the SSH service is securely configured.
-- Whether the implementation contains exploitable vulnerabilities.
-
-Additional host-level package and configuration inspection is required to assess these characteristics.
+The advertised software identifiers do not independently establish the installed software's complete security patch status or vulnerability exposure.
 
 ---
 
-## SSH Cryptographic Algorithm Negotiation
+## SSH Cryptographic Negotiation
 
-The original Foundation documentation confirms that SSH Key Exchange Init messages and Diffie-Hellman key exchange were observed.
+Following TCP connection establishment and SSH protocol identification, Wireshark identified SSH Key Exchange Init messages.
 
-SSH uses key exchange initialization messages to exchange supported cryptographic algorithm lists.
+SSH key exchange initialization allows the communicating endpoints to advertise supported cryptographic algorithms.
 
-These lists include:
+### Algorithm Negotiation Categories
 
-- Key exchange algorithms.
-- Server host key algorithms.
-- Client-to-server encryption algorithms.
-- Server-to-client encryption algorithms.
-- Client-to-server message authentication algorithms.
-- Server-to-client message authentication algorithms.
-- Client-to-server compression algorithms.
-- Server-to-client compression algorithms.
+| Category | Purpose |
+|---|---|
+| Key Exchange Algorithm | Establish shared cryptographic key material |
+| Server Host Key Algorithm | Support server identity authentication |
+| Encryption Algorithm | Protect communication confidentiality |
+| Integrity Protection | Detect unauthorized modification of protected communication |
+| Compression Algorithm | Determine whether supported compression will be used |
 
-The initial algorithm proposals are visible because they are exchanged before the initial negotiated encryption keys become active.
+These categories describe standard SSH negotiation behavior.
 
-### Algorithm Selection Methodology
+The original Foundation documentation confirms that key exchange initialization and subsequent key exchange were observed.
 
-SSH selects compatible algorithms according to the protocol's negotiation rules.
-
-For the relevant algorithm categories, selection generally follows the client's ordered preferences and the algorithms also supported by the server.
-
-The presence of an algorithm in an endpoint's proposal does not independently establish that the algorithm was selected.
-
-Determining the negotiated algorithms requires correlation of the client and server proposals and the applicable negotiation rules.
-
-The original Foundation documentation confirms the observed encryption algorithm:
-
-```text
-chacha20-poly1305@openssh.com
-```
-
-The exact hybrid key exchange algorithm, server host key algorithm, direction-specific encryption selections, and compression selections recorded in the earlier Markdown are preserved in the Evidence Scope and Verification section.
-
-Reproducing those supplementary selections requires inspection of the original client and server KEXINIT messages.
+It does not establish the complete negotiated algorithm suite for this capture.
 
 ---
 
-## SSH Key Exchange Analysis
+## SSH Key Exchange
 
-SSH key exchange establishes shared cryptographic material from which the endpoints derive keys used to protect subsequent communication.
+The original Foundation documentation identifies the observed key exchange as Diffie-Hellman.
 
-The original Foundation documentation identifies Diffie-Hellman key exchange during the observed SSH connection.
+SSH key exchange establishes shared cryptographic material that can be used to derive session protection keys.
 
-The earlier Markdown additionally records the following exact hybrid key exchange algorithm:
+### Distinct SSH Security Functions
 
-```text
-sntrup761x25519-sha512@openssh.com
-```
-
-This exact selection remains subject to raw PCAP verification.
-
-### Hybrid Post-Quantum Key Exchange
-
-The previously recorded algorithm combines:
-
-- Streamlined NTRU Prime using sntrup761.
-- X25519 elliptic-curve Diffie-Hellman.
-- SHA-512 as part of the key exchange construction.
-
-This hybrid approach combines a post-quantum key encapsulation mechanism with a conventional elliptic-curve Diffie-Hellman mechanism.
-
-Hybrid key exchange is designed to provide protection against different classes of cryptographic threats by combining complementary mechanisms.
-
-The exact security properties depend on the protocol construction, implementation, and underlying cryptographic assumptions.
-
-The negotiated shared secret and resulting session encryption keys are not transmitted directly in plaintext.
-
-This explanation provides technical context for the previously recorded algorithm and does not establish that the exact hybrid algorithm was independently verified during the current documentation review.
-
-### Key Exchange Message Numbers
-
-The earlier Markdown records SSH key exchange messages using message numbers 30 and 31.
-
-SSH message numbers within the key exchange-specific range of 30 through 49 can have different meanings depending on the negotiated key exchange algorithm.
-
-The exact message structures must therefore be interpreted in the context of the selected algorithm.
-
-The previously recorded message numbers and packet associations remain subject to raw PCAP verification.
-
----
-
-## SSH Server Host Authentication
-
-Server host authentication allows the SSH client to verify the identity of the server during key exchange.
-
-The earlier Markdown identifies the following negotiated server host key algorithm:
-
-```text
-ssh-ed25519
-```
-
-Ed25519 is a digital signature algorithm that can be used for SSH server host authentication.
-
-The server uses its host private key to produce a signature associated with the key exchange.
-
-The client can verify the signature using the corresponding server public host key.
-
-However, verifying a signature and establishing that the public host key belongs to the intended trusted server are related but distinct requirements.
-
-Observing a server public host key in a packet capture does not independently establish that the client verified the key against a trusted identity.
-
-The exact Ed25519 server host key selection remains subject to raw PCAP verification.
-
-### Server Host Authentication Versus User Authentication
-
-| SSH Mechanism | Purpose |
+| Function | Purpose |
 |---|---|
 | Key Exchange | Establish shared cryptographic material |
-| Server Host Authentication | Support verification of the server's identity |
-| Encryption | Protect subsequent SSH communication |
-| User Authentication | Verify the user requesting access |
+| Server Host Authentication | Verify the identity associated with the server host key |
+| User Authentication | Verify the connecting user's identity |
+| Session Encryption | Protect application communication |
 
-The server host key and the user's authentication key serve different purposes.
+These functions are related but serve different security purposes.
 
-The documented Linux journal confirms successful public-key user authentication for labadmin.
+Successful key exchange does not independently establish that user authentication succeeded.
 
-It does not identify the algorithm used by the user's authentication key.
-
-The previously recorded Ed25519 server host key algorithm must not be interpreted as proof that the user's authentication key also used Ed25519.
-
-Successful negotiation of modern cryptographic algorithms does not independently establish secure private-key storage, correct authorization policy, trusted server identity verification, or complete implementation security.
+The exact negotiated key exchange algorithm identifier and server host key algorithm are not established by the original Foundation documentation.
 
 ---
 
-## SSH Authenticated Encryption
+## Negotiated Encryption
 
-The original Foundation documentation explicitly identifies the observed encryption algorithm:
+The original Foundation documentation explicitly identifies the following negotiated encryption algorithm:
 
 ```text
 chacha20-poly1305@openssh.com
 ```
 
-ChaCha20-Poly1305 is an authenticated encryption construction that provides confidentiality and cryptographic message integrity protection.
+### Algorithm Interpretation
 
 | Component | Purpose |
 |---|---|
-| ChaCha20 | Provides encryption |
-| Poly1305 | Provides message authentication and integrity protection |
+| ChaCha20 | Stream cipher used to protect communication confidentiality |
+| Poly1305 | Message authentication mechanism used to protect integrity and authenticity |
+| @openssh.com | Identifies the OpenSSH-specific algorithm construction |
 
-A separate negotiated MAC algorithm is not used to protect SSH traffic encrypted using this authenticated encryption construction.
+The OpenSSH ChaCha20-Poly1305 construction provides authenticated encryption.
 
-The original documentation confirms encrypted SSH traffic flowing in both directions.
+Authenticated encryption protects communication confidentiality while also providing integrity and authenticity protection for the encrypted messages.
 
-The earlier Markdown records ChaCha20-Poly1305 as the selected encryption algorithm in both communication directions.
+The observed algorithm demonstrates that SSH protects application communication rather than transmitting ordinary session contents as plaintext.
 
-The exact direction-specific selections remain subject to raw PCAP verification.
-
-Observing the negotiated encryption algorithm does not independently establish the correctness of every cryptographic operation or server trust-verification procedure.
+The documented algorithm is retained without assigning additional unsupported cryptographic negotiation parameters.
 
 ---
 
-## SSH NEWKEYS Transition
+## Transition to Encrypted Communication
 
-The original Foundation documentation confirms that NEWKEYS messages were observed during the SSH connection.
+The original Foundation documentation confirms that SSH New Keys messages were observed.
 
-SSH uses NEWKEYS messages to indicate the transition to the newly negotiated cryptographic keys.
+SSH uses NEWKEYS messages to transition communication to the newly established cryptographic protection.
 
-Each endpoint begins using its new outbound keys after sending its NEWKEYS message.
+### Directional Key Activation
 
-Each endpoint begins using its new inbound keys after receiving the peer's NEWKEYS message.
+In standard SSH operation:
 
-The transition therefore occurs independently in each communication direction.
+- An endpoint sends NEWKEYS before using the newly negotiated protection for subsequent outbound messages.
+- An endpoint activates the corresponding new inbound protection after receiving the peer's NEWKEYS message.
 
-| Event | General Interpretation |
-|---|---|
-| Server Sends NEWKEYS | Subsequent server-to-client SSH messages use the new outbound keys |
-| Client Receives Server NEWKEYS | Client activates the corresponding new inbound keys |
-| Client Sends NEWKEYS | Subsequent client-to-server SSH messages use the new outbound keys |
-| Server Receives Client NEWKEYS | Server activates the corresponding new inbound keys |
+The transition occurs independently for each communication direction.
 
-During the initial SSH key exchange, the NEWKEYS message itself is sent using the previously active protection state.
+The original capture demonstrates progression from SSH identification and key exchange to encrypted SSH communication.
 
-Subsequent messages in that direction use the newly negotiated protection.
-
-The earlier Markdown records the server NEWKEYS transition in packet 12 and the client NEWKEYS transition in packet 14.
-
-The exact packet associations and SSH message component lengths remain subject to raw PCAP verification.
-
-### Multiple SSH Messages Within TCP Segments
-
-A single captured TCP segment may contain multiple SSH protocol messages.
-
-For example, a segment may contain the final key exchange reply, a NEWKEYS message, and subsequent encrypted SSH data.
-
-The presence of these components within one TCP segment does not contradict the independent activation of encryption in each direction.
-
-The transition is determined by the SSH protocol message sequence rather than by TCP segment boundaries.
-
-The previously recorded component lengths for packets 12 and 14 are preserved in the Evidence Scope and Verification section.
+The exact packet numbers and individual message lengths associated with this transition are not established by the original source documentation.
 
 ---
 
 ## Encrypted SSH Communication
 
-The original Foundation documentation confirms encrypted SSH traffic flowing in both directions:
+Wireshark identified encrypted SSH traffic flowing in both directions.
 
-```text
-Server01 -> Server02
-
-Server02 -> Server01
-```
-
-After the initial key exchange and activation of the negotiated encryption keys, subsequent SSH message contents are protected.
-
-The original documentation explicitly states that the command entered during the SSH session and its output were not visible in plaintext within the packet capture.
-
-The specific command and its output are not identified in the available source documentation.
-
-### Visible Versus Protected Information
-
-| Information | Visibility in a Normal Passive Capture |
+| Communication Direction | Documented Observation |
 |---|---|
-| Source IPv4 Address | Visible |
-| Destination IPv4 Address | Visible |
-| TCP Source Port | Visible |
-| TCP Destination Port | Visible |
+| Server01 to Server02 | Encrypted SSH traffic |
+| Server02 to Server01 | Encrypted SSH traffic |
+
+The original Foundation documentation confirms that the actual command entered during the SSH session and its output were not visible in plaintext within Wireshark.
+
+This demonstrates the confidentiality protection provided by the negotiated SSH encryption.
+
+### Information Visible During Packet Analysis
+
+Network and transport metadata can remain observable even when SSH application contents are encrypted.
+
+| Information | Visibility |
+|---|---|
+| Source and Destination IPv4 Addresses | Visible |
+| TCP Source and Destination Ports | Visible |
 | TCP Flags | Visible |
-| Captured Packet Lengths | Visible |
 | Packet Timing | Visible |
+| Captured Packet Lengths | Visible |
 | Initial SSH Identification Strings | Visible |
-| Initial Cryptographic Algorithm Proposals | Generally visible |
-| Initial Key Exchange Messages | Generally visible |
-| Initial Server Public Host Key | Generally visible |
-| Resulting Session Encryption Keys | Not directly transmitted in plaintext |
-| User Authentication Message Contents | Protected |
-| Remote Commands | Protected |
-| Remote Command Output | Protected |
-| Subsequent SSH Application Data | Protected |
+| Initial SSH Negotiation Messages | Observable before encryption |
+| Encrypted Remote Command Contents | Not visible as plaintext |
+| Encrypted Command Output | Not visible as plaintext |
 
-SSH encryption protects protocol and application message contents but does not conceal all network and transport-layer metadata.
+Encryption protects application contents but does not conceal all network and transport metadata.
 
-Packet timing, traffic direction, endpoint addresses, and captured lengths remain useful for network troubleshooting.
+### Comparison with Plaintext HTTP
 
-Encrypted SSH communication alone does not establish whether user authentication succeeded or failed.
+| Characteristic | Plaintext HTTP — FND-001 | SSH — FND-005 |
+|---|---|---|
+| Transport Protocol | TCP | TCP |
+| Observed Service Port | 80 | 22 |
+| IP Addresses and TCP Ports | Visible | Visible |
+| Application Contents | Visible as plaintext | Protected by encryption after negotiation |
+| Application Troubleshooting | Direct HTTP message inspection | Packet metadata and host-level evidence correlation |
 
-Host-level authentication logs and client-side diagnostics provide complementary evidence.
+This comparison applies to the unencrypted HTTP communication observed in FND-001.
+
+It does not imply that HTTPS application communication is unencrypted.
 
 ---
 
-## Wireshark and Linux Authentication Log Correlation
+## TCP Segmentation and SSH Message Structure
 
-The original Foundation documentation explicitly records correlation between the SSH packet capture and Server02's Linux journal.
+TCP provides a reliable byte-stream transport rather than preserving application message boundaries.
 
-### Packet Capture Evidence
+An SSH protocol message can span multiple TCP segments.
 
-Wireshark showed the initial SSH connection:
+A single TCP segment can also contain data associated with multiple SSH protocol messages.
+
+Therefore, TCP payload length should not automatically be interpreted as the length of an individual SSH protocol message.
+
+Locally captured TCP segments may also reflect network interface offloading or virtualization-related behavior.
+
+These explanations provide general protocol context rather than independently verified measurements of individual packets within the original SSH capture.
+
+---
+
+## Linux Authentication Log Correlation
+
+The original Foundation documentation correlates the SSH packet capture with Server02's Linux journal.
+
+### Documented Journal Inspection Command
+
+The Linux Command Reference records the following command:
+
+```bash
+sudo journalctl -u ssh --since "today" --no-pager | tail -20
+```
+
+This command was used to locate the successful public-key authentication event associated with the captured SSH connection.
+
+### Command Breakdown
+
+| Component | Purpose |
+|---|---|
+| `sudo` | Execute with elevated privileges |
+| `journalctl` | Inspect systemd journal entries |
+| `-u ssh` | Filter entries associated with the SSH service |
+| `--since "today"` | Restrict entries to the current day |
+| `--no-pager` | Display output without an interactive pager |
+| `tail -20` | Display the final twenty output lines |
+
+---
+
+## Packet-Level Connection Evidence
+
+The original Foundation documentation records the initial SSH connection at:
 
 ```text
 Sep 9, 2026 14:57:17
+```
 
+The observed connection endpoints were:
+
+```text
 192.168.50.10:45868
         |
         v
 192.168.50.20:22
 ```
 
-The observed connection originated from Server01 and was directed toward the SSH service on Server02.
+| Connection Field | Documented Value |
+|---|---|
+| Source IPv4 Address | 192.168.50.10 |
+| Source TCP Port | 45868 |
+| Destination IPv4 Address | 192.168.50.20 |
+| Destination TCP Port | 22 |
+| Transport Protocol | TCP |
 
-### Linux Authentication Evidence
+These fields establish the network connection associated with the SSH investigation.
 
-Server02's Linux journal subsequently recorded:
+---
+
+## Successful Public-Key Authentication
+
+Server02's Linux journal recorded the following authentication event:
 
 ```text
 Sep 09 14:57:18
+
 Accepted publickey for labadmin from 192.168.50.10 port 45868 ssh2
 ```
 
-This entry confirms successful public-key authentication for the labadmin account.
+### Authentication Event Interpretation
 
-### Linux Session-Opening Evidence
+| Field | Documented Value |
+|---|---|
+| Authentication Result | Accepted |
+| Authentication Method | Public key |
+| User Account | labadmin |
+| Source IPv4 Address | 192.168.50.10 |
+| Source TCP Port | 45868 |
+| SSH Protocol | SSH2 |
 
-The journal also recorded:
+The journal establishes that the SSH server accepted public-key authentication for the labadmin account.
+
+The source IPv4 address and TCP source port match the observed client endpoint in the packet capture.
+
+---
+
+## Session-Opening Evidence
+
+Server02's journal also recorded:
 
 ```text
 Sep 09 14:57:18
+
 session opened for user labadmin(uid=1000)
 ```
 
-This entry confirms a session-opening event for the authenticated user.
+| Field | Documented Value |
+|---|---|
+| Session Event | Session opened |
+| User Account | labadmin |
+| User ID | 1000 |
 
-### Correlation Fields
+This event provides additional host-level evidence that a session was opened for the authenticated account.
 
-| Correlation Field | Packet Capture Evidence | Linux Journal Evidence |
+The session-opening entry does not independently establish whether the session was an interactive shell or a noninteractive remote command session.
+
+No specific remote command or command output is reconstructed from the encrypted packet contents.
+
+---
+
+## Packet and Log Evidence Correlation
+
+| Correlation Field | Wireshark Evidence | Linux Journal Evidence |
 |---|---|---|
-| Client IPv4 Address | 192.168.50.10 | 192.168.50.10 |
-| Client TCP Port | 45868 | 45868 |
-| Server IPv4 Address | 192.168.50.20 | Established by Server02 context |
-| SSH Service Port | 22 | Established by connection context |
-| Protocol | SSH over TCP | SSH authentication event |
-| Initial Connection Timestamp | 14:57:17 | Not reproduced in the authentication entry |
-| Authentication Timestamp | Not independently established | 14:57:18 |
-| Username | Not visible in plaintext | labadmin |
-| Authentication Method | Not visible in plaintext | Public key |
-| Authentication Outcome | Not independently established | Accepted |
-| Session Opening | Not independently established | Recorded |
+| Source IPv4 Address | 192.168.50.10 | 192.168.50.10 |
+| Source TCP Port | 45868 | 45868 |
+| Destination IPv4 Address | 192.168.50.20 | Server02 journal |
+| Destination TCP Port | 22 | SSH service context |
+| Protocol | TCP/SSH | SSH2 authentication |
+| Initial Connection Time | 14:57:17 | Not applicable |
+| Authentication Time | Not established from encrypted payload | 14:57:18 |
+| Authentication Method | Not established from encrypted payload | Public key |
+| Authentication Result | Not established from encrypted payload | Accepted |
+| Session-Opening Event | Not established from encrypted payload | Recorded |
 
-The directly matching client IPv4 address and temporary client TCP port connect the packet capture to the Linux authentication event.
+The matching source IPv4 address and TCP source port, together with the destination server and timestamp context, correlate the captured SSH connection with the documented authentication event.
 
-The SSH protocol context, destination endpoint, and nearby timestamps provide additional supporting information.
+This demonstrates the value of combining packet-level observations with host-level authentication evidence.
 
-The destination IPv4 address and destination TCP port are established by the packet capture and Server02 context rather than being explicitly reproduced in the quoted authentication log.
+---
 
-### Authentication and Session Interpretation
+## Capture Timing and Authentication Timing
 
-The combined evidence establishes:
+The original Foundation capture inventory records a duration of:
 
-- Successful TCP connection establishment.
-- SSH protocol negotiation and key exchange.
-- Bidirectional encrypted SSH communication.
-- Successful public-key user authentication.
-- A corresponding Linux session-opening event.
+```text
+0.220 seconds
+```
 
-The packet capture alone does not establish the successful authentication outcome because the authentication messages are protected by SSH encryption.
+The documented timestamps establish the following sequence:
 
-The Linux journal provides the necessary complementary host-level evidence.
+| Event | Documented Time |
+|---|---|
+| Initial TCP SYN | Sep 9, 2026 14:57:17 |
+| Successful Public-Key Authentication | Sep 09 14:57:18 |
+| Session-Opening Event | Sep 09 14:57:18 |
 
-Although the original documentation confirms that a command was entered during the SSH session, the available evidence does not identify:
-
-- The specific command.
-- The command output.
-- Whether the session was interactive.
-- The complete authenticated session duration.
-- The complete connection termination behavior.
-
-### Timestamp Precision
-
-The original documentation records the initial connection at 14:57:17 and the authentication and session-opening events at 14:57:18.
+The original Foundation documentation describes the initial SYN as occurring approximately one second before the authentication and session-opening log entries.
 
 The displayed timestamps have whole-second precision.
 
-They support the documented temporal relationship but do not establish an exact one-second authentication duration.
+The exact elapsed authentication time cannot be calculated from these displayed values alone.
 
-The overall packet capture duration of approximately 0.220 seconds also does not establish the complete SSH login duration.
+### Measurement Distinction
 
-The capture duration, authentication event timestamps, and complete session duration represent different measurements.
+| Measurement | Interpretation |
+|---|---|
+| 0.220-second capture duration | Documented observation interval across the twenty captured packets |
+| Approximately one-second timestamp difference | Difference between the displayed initial connection and authentication event times |
 
----
+These measurements describe different evidence sources.
 
-## SSH Versus Unencrypted HTTP
+The capture duration does not independently establish the complete SSH authentication duration.
 
-The unencrypted HTTP communication analyzed in FND-001 provides a useful comparison with the encrypted SSH communication analyzed in this exercise.
+The available timestamp precision and documentation do not establish the exact position of the authentication event relative to the final captured packet.
 
-| Attribute | HTTP — FND-001 | SSH — FND-005 |
-|---|---|---|
-| Transport Protocol | TCP | TCP |
-| Destination Port | 80 | 22 |
-| TCP Three-Way Handshake | Visible | Visible |
-| Source and Destination Addresses | Visible | Visible |
-| TCP Ports and Flags | Visible | Visible |
-| Packet Timing and Lengths | Visible | Visible |
-| Initial Application Protocol Identification | Visible | Visible |
-| Application Message Contents | Plaintext | Protected after key exchange |
-| HTTP Request or SSH Command Contents | Visible in HTTP | Protected in SSH |
-| HTTP Response or SSH Command Output | Visible in HTTP | Protected in SSH |
-| User Authentication Contents | Depends on HTTP application behavior | Protected after key exchange |
-
-The comparison applies specifically to the unencrypted HTTP capture documented in FND-001.
-
-It does not imply that HTTPS or all web application communication exposes application contents in plaintext.
-
-The comparison demonstrates how encryption affects application-layer visibility while preserving useful network and transport-layer diagnostic information.
+The original Foundation documentation also does not establish complete TCP connection termination behavior.
 
 ---
 
-## TCP Checksum Analysis
+## TCP Checksum Interpretation
 
-TCP checksums provide an error-detection mechanism for TCP segments.
+TCP includes a checksum field used to detect certain forms of corruption within a TCP segment.
 
 For TCP communication over IPv4, checksum calculation includes:
 
-- IPv4 pseudo-header.
-- TCP header.
-- TCP payload.
+- The IPv4 pseudo-header.
+- The TCP header.
+- The TCP payload.
 
-A valid TCP checksum indicates that no error was detected by the checksum calculation.
+Locally captured traffic may display apparent checksum discrepancies when transmit checksum offloading is enabled.
 
-It does not provide cryptographic authentication or guarantee detection of every possible transmission error.
+Packets may be captured before the physical or virtual networking implementation completes the final checksum calculation.
 
-The earlier Markdown records supplementary independent TCP checksum calculations for all 20 captured packets.
+An apparent checksum discrepancy does not independently establish that a corrupted packet was transmitted.
 
-The historical results indicate:
-
-- Ten valid TCP checksums.
-- Ten recorded TCP checksum discrepancies.
-- Nine discrepancies in the server-to-client direction.
-- One discrepancy in the client-to-server direction.
-
-The exact checksum values and historical validation results are preserved in the Evidence Scope and Verification section.
-
-These calculations have not been independently reproduced during the current documentation review.
-
-### Possible Checksum Offloading and Virtualization Effects
-
-Locally captured packets may contain incomplete or intermediate checksum values when observed before checksum processing has been finalized.
-
-Network interface offloading and virtualization-related processing can affect how packets appear at a capture point.
-
-The previously recorded checksum discrepancy pattern is consistent with possible offloading or virtualization-related capture behavior.
-
-However, the available documentation does not establish the exact cause of the discrepancies.
-
-Determining the cause requires additional evidence concerning:
-
-- Capture location.
-- Traffic direction.
-- Network interface configuration.
-- Offloading features.
-- Virtualization behavior.
-- Actual transmitted packet contents.
-
-The original documentation confirms successful TCP connection establishment, SSH negotiation, key exchange, and encrypted communication.
-
-The documented Linux journal also confirms successful public-key authentication and a session-opening event.
-
-The historical checksum discrepancies should therefore not independently be classified as evidence of actual packet corruption or SSH communication failure.
-
-### TCP Checksum Versus SSH Cryptographic Integrity
-
-| Mechanism | Purpose |
-|---|---|
-| TCP Checksum | Detect certain transmission errors |
-| SSH Authenticated Encryption | Provide cryptographic confidentiality and message integrity protection |
-
-A valid TCP checksum does not establish cryptographic authenticity.
-
-A checksum discrepancy recorded at a local capture point does not independently establish that SSH cryptographic integrity verification failed.
-
-These mechanisms operate at different protocol layers and provide different security properties.
-
-### Complementary Offloading Diagnostics
-
-Interface offloading features can be investigated using:
+### Supplementary Interface Diagnostics
 
 ```bash
 sudo ethtool -k enp0s8
 ```
 
-This command is a supplementary diagnostic reference and was not performed as part of the original foundational exercise.
+This command displays supported and configured network interface offloading features.
 
-Current interface settings can provide additional diagnostic context but do not independently establish the historical processing behavior of every captured packet.
+It is included as a supplementary diagnostic reference and is not presented as a command executed during the original foundational SSH exercise.
+
+Checksum interpretation should consider:
+
+- Capture location.
+- Traffic direction.
+- Interface offloading configuration.
+- Virtualization behavior.
+- Subsequent protocol communication.
+- Corroborating host-level evidence.
+
+This section provides general diagnostic context rather than a claim that the original twenty TCP checksums were independently recalculated or validated.
 
 ---
 
 ## Wireshark Display Filters
 
-The original Foundation documentation identifies the following useful display filters for examining the SSH conversation:
+The original Foundation documentation identifies the following three useful display filters:
 
 | Display Filter | Purpose |
 |---|---|
 | `tcp.port == 22` | Display TCP traffic involving the SSH service port |
 | `ssh` | Display packets decoded as SSH |
-| `ip.addr == 192.168.50.10 && ip.addr == 192.168.50.20` | Display IPv4 traffic involving both lab servers |
+| `ip.addr == 192.168.50.10 && ip.addr == 192.168.50.20` | Display IP traffic involving both lab servers |
 
-The SSH display filter identifies packets decoded as SSH.
+The TCP port filter can display connection establishment and acknowledgment packets that do not contain SSH application payloads.
 
-The TCP port filter can also display connection establishment and acknowledgment packets that do not contain SSH payloads.
+The SSH protocol filter displays packets identified by Wireshark as SSH.
 
-These filters are documented reference filters. The available source does not independently establish that every listed filter was executed during the exercise.
-
-### Additional Diagnostic Filters
+### Supplementary Diagnostic Filters
 
 | Display Filter | Purpose |
 |---|---|
-| `tcp.port == 22 && tcp.flags.syn == 1 && tcp.flags.ack == 0` | Display initial SSH-related TCP SYN packets |
-| `tcp.port == 22 && tcp.flags.syn == 1 && tcp.flags.ack == 1` | Display SSH-related TCP SYN/ACK packets |
+| `tcp.port == 22 && tcp.flags.syn == 1 && tcp.flags.ack == 0` | Display initial TCP SYN packets involving port 22 |
+| `tcp.port == 22 && tcp.flags.syn == 1 && tcp.flags.ack == 1` | Display TCP SYN/ACK packets involving port 22 |
 | `tcp.port == 22 && tcp.flags.reset == 1` | Display TCP resets involving port 22 |
-| `tcp.port == 22 && tcp.flags.fin == 1` | Display TCP FIN packets involving port 22 |
+| `tcp.port == 22 && tcp.flags.fin == 1` | Display TCP packets involving port 22 with the FIN flag set |
 | `tcp.port == 22 && tcp.len > 0` | Display TCP segments involving port 22 that contain payload data |
-| `tcp.port == 45868 && tcp.port == 22` | Display TCP traffic involving both recorded port numbers |
-| `tcp.port == 22 && tcp.analysis.retransmission` | Display packets identified by Wireshark as TCP retransmissions involving port 22 |
+| `tcp.port == 45868 && tcp.port == 22` | Display TCP traffic involving both documented ports |
+| `tcp.port == 22 && tcp.analysis.retransmission` | Display packets involving port 22 identified by Wireshark as TCP retransmissions |
 
-The TCP port combination filter identifies traffic involving both recorded port numbers.
+The documented client port can help narrow the displayed traffic.
 
-It does not independently restrict the results to the two lab IP addresses or uniquely identify a connection in a larger capture where port numbers may be reused.
+Matching port numbers alone does not guarantee identification of a unique connection.
 
-The `tcp.analysis.retransmission` field is generated by Wireshark's TCP analysis and is not an actual TCP header flag.
+Endpoint addresses, connection context, and TCP stream information should also be considered.
 
-These additional filters provide supplementary diagnostic references for investigating SSH connectivity and TCP connection behavior.
+The retransmission filter uses Wireshark's TCP analysis classification rather than an actual TCP retransmission flag.
 
-They are not presented as additional filters confirmed to have been executed during the original foundational exercise.
+These supplementary filters provide reusable diagnostic references.
+
+They are not presented as additional filters confirmed to have been executed during the original exercise.
 
 Display filters change which recorded packets are displayed without modifying the original capture.
 
@@ -684,313 +581,63 @@ Display filters change which recorded packets are displayed without modifying th
 
 The original documented packet analysis demonstrated:
 
+- Twenty captured TCP packets.
+- A documented capture duration of 0.220 seconds.
+- SSH communication between the two lab servers.
 - Successful TCP three-way handshake.
-- SSH communication over TCP port 22.
+- Client communication from TCP port 45868.
+- Server communication through TCP port 22.
 - Client and server SSH protocol identification.
-- SSH Key Exchange Init messages.
-- Diffie-Hellman key exchange.
-- Negotiation of ChaCha20-Poly1305 encryption.
-- Transition to encrypted communication through NEWKEYS messages.
+- Matching advertised OpenSSH software identifiers.
+- SSH key exchange initialization.
+- Key exchange identified in the original documentation as Diffie-Hellman.
+- Negotiated encryption using chacha20-poly1305@openssh.com.
+- Transition to encrypted communication through New Keys messages.
 - Encrypted SSH traffic flowing in both directions.
-- Visibility of network and transport-layer metadata despite application encryption.
-- Protection of remote command contents and output.
-- The distinction between TCP connectivity, SSH negotiation, and user authentication.
+- Protection of remote command contents and command output from plaintext packet inspection.
+- Visibility of network and transport metadata despite application encryption.
 
 The documented Linux journal additionally established:
 
 - Successful public-key authentication for labadmin.
+- Authentication originating from 192.168.50.10.
+- Authentication associated with TCP source port 45868.
 - A corresponding session-opening event.
-- Correlation between network packet evidence and Linux authentication logs using matching client IP addresses, client TCP ports, protocol context, and nearby timestamps.
+- Correlation between packet-level connection evidence and host-level authentication evidence.
 
-The combined packet and host-level evidence provides a known-good reference for successful SSH connectivity and authentication.
-
-Additional cryptographic selections, exact packet measurements, and historical checksum validation results from the earlier Markdown are preserved separately pending raw evidence verification.
-
----
-
-## Evidence Scope and Verification
-
-The original Wireshark Foundation documentation supports the capture inventory, communication endpoints, TCP connection establishment, SSH identification strings, key exchange progression, ChaCha20-Poly1305 encryption, NEWKEYS messages, bidirectional encrypted communication, successful public-key authentication, and Linux session-opening evidence.
-
-Additional packet-level observations recorded in the earlier Markdown are retained below.
-
-These observations require verification against the original raw PCAP before being presented as independently confirmed packet-level findings.
-
-### Previously Recorded Complete SSH Conversation
-
-| Packet | Relative Time (ms) | Source | Destination | TCP Flags | TCP Payload Length | Observed Behavior |
-|---|---:|---|---|---|---:|---|
-| 1 | 0.000 | Server01 | Server02 | SYN | 0 bytes | TCP connection initiation |
-| 2 | 0.044 | Server02 | Server01 | SYN, ACK | 0 bytes | TCP connection response |
-| 3 | 0.312 | Server01 | Server02 | ACK | 0 bytes | TCP handshake completion |
-| 4 | 0.556 | Server01 | Server02 | PSH, ACK | 43 bytes | Client SSH identification |
-| 5 | 0.581 | Server02 | Server01 | ACK | 0 bytes | TCP acknowledgment |
-| 6 | 11.489 | Server02 | Server01 | PSH, ACK | 43 bytes | Server SSH identification |
-| 7 | 11.778 | Server01 | Server02 | ACK | 0 bytes | TCP acknowledgment |
-| 8 | 12.125 | Server01 | Server02 | PSH, ACK | 1536 bytes | Client SSH key exchange initialization |
-| 9 | 12.753 | Server02 | Server01 | PSH, ACK | 1120 bytes | Server SSH key exchange initialization |
-| 10 | 54.361 | Server01 | Server02 | ACK | 0 bytes | TCP acknowledgment |
-| 11 | 110.453 | Server01 | Server02 | PSH, ACK | 1208 bytes | Client key exchange message |
-| 12 | 125.828 | Server02 | Server01 | PSH, ACK | 1532 bytes | Server key exchange reply, NEWKEYS, and encrypted data |
-| 13 | 126.160 | Server01 | Server02 | ACK | 0 bytes | TCP acknowledgment |
-| 14 | 159.660 | Server01 | Server02 | PSH, ACK | 84 bytes | Client NEWKEYS and encrypted data |
-| 15 | 218.908 | Server02 | Server01 | ACK | 0 bytes | TCP acknowledgment |
-| 16 | 219.204 | Server01 | Server02 | PSH, ACK | 44 bytes | Encrypted SSH data |
-| 17 | 219.218 | Server02 | Server01 | ACK | 0 bytes | TCP acknowledgment |
-| 18 | 219.281 | Server02 | Server01 | PSH, ACK | 44 bytes | Encrypted SSH data |
-| 19 | 219.582 | Server01 | Server02 | PSH, ACK | 68 bytes | Encrypted SSH data |
-| 20 | 220.442 | Server02 | Server01 | PSH, ACK | 256 bytes | Encrypted SSH data |
-
-Relative timestamps are measured from the first captured packet.
-
-The TCP payload lengths describe the previously recorded TCP segments rather than the size of individual SSH messages.
-
-The original documentation confirms the overall protocol progression and total packet count.
-
-The exact packet timestamps, individual TCP flags, payload lengths, and SSH message associations remain subject to raw PCAP verification.
-
-### Previously Recorded Cryptographic Algorithm Selections
-
-The earlier Markdown records supplementary analysis of the client and server SSH algorithm proposals.
-
-| Cryptographic Function | Previously Recorded Selection |
-|---|---|
-| Key Exchange Algorithm | sntrup761x25519-sha512@openssh.com |
-| Server Host Key Algorithm | ssh-ed25519 |
-| Client-to-Server Encryption | chacha20-poly1305@openssh.com |
-| Server-to-Client Encryption | chacha20-poly1305@openssh.com |
-| Client-to-Server Compression | none |
-| Server-to-Client Compression | none |
-
-The original Foundation documentation explicitly supports Diffie-Hellman key exchange and the observed ChaCha20-Poly1305 encryption algorithm.
-
-The exact hybrid key exchange selection, Ed25519 server host key selection, direction-specific encryption selections, and compression selections remain subject to raw PCAP verification.
-
-Reproducing the complete negotiation requires inspection of the actual client and server KEXINIT algorithm lists.
-
-### Previously Recorded SSH Message Numbers
-
-| Packet | Direction | Recorded SSH Message |
-|---|---|---|
-| 8 | Client to Server | SSH_MSG_KEXINIT (20) |
-| 9 | Server to Client | SSH_MSG_KEXINIT (20) |
-| 11 | Client to Server | Key Exchange Message (30) |
-| 12 | Server to Client | Key Exchange Reply (31), NEWKEYS (21), and encrypted data |
-| 14 | Client to Server | NEWKEYS (21) and encrypted data |
-
-The original documentation confirms Key Exchange Init, Diffie-Hellman key exchange, and NEWKEYS messages.
-
-The exact packet associations and algorithm-specific key exchange message interpretations remain subject to raw PCAP verification.
-
-### Previously Recorded SSH Message Component Lengths
-
-The earlier Markdown records multiple SSH protocol components within packets 12 and 14.
-
-| Component | Packet 12 | Packet 14 |
-|---|---:|---:|
-| Key Exchange Reply | 1232 bytes | Not present |
-| NEWKEYS Message | 16 bytes | 16 bytes |
-| Subsequent Encrypted Data | 284 bytes | 68 bytes |
-| Total TCP Payload | 1532 bytes | 84 bytes |
-
-The component lengths are mathematically consistent with the previously recorded total TCP payload lengths.
-
-```text
-Packet 12:
-
-1232 + 16 + 284 = 1532 bytes
-```
-
-```text
-Packet 14:
-
-16 + 68 = 84 bytes
-```
-
-These calculations verify the internal consistency of the recorded measurements.
-
-They do not independently verify the underlying packet contents or exact SSH message boundaries.
-
-### Previously Recorded TCP Payload Lengths and MTU Considerations
-
-The earlier Markdown records the following TCP payload lengths:
-
-| Packet | Recorded TCP Payload Length |
-|---|---:|
-| 8 | 1536 bytes |
-| 12 | 1532 bytes |
-
-These values exceed the conventional 1460-byte TCP maximum segment size associated with a 1500-byte IPv4 MTU and minimum IPv4 and TCP header lengths.
-
-```text
-1500-byte MTU
-- 20-byte IPv4 header
-- 20-byte TCP header
-= 1460-byte TCP payload
-```
-
-Actual TCP payload limits can be affected by header options, negotiated MSS values, path MTU, and interface configuration.
-
-Possible explanations for larger locally captured TCP payloads include:
-
-- Transmit segmentation offloading.
-- Receive-side packet aggregation.
-- Virtualization-related packet processing.
-- A different configured MTU.
-
-The recorded payload lengths alone do not establish that oversized physical Ethernet frames were transmitted.
-
-The original documentation does not establish the actual cause of the previously recorded larger payload lengths.
-
-The exact measurements and their interpretation remain subject to raw PCAP and supporting interface evidence verification.
-
-### Previously Recorded Protocol Event Timing
-
-| Event | Relative Timestamp |
-|---|---:|
-| Initial TCP SYN | 0.000 ms |
-| TCP Handshake Completion | 0.312 ms |
-| Client SSH Identification | 0.556 ms |
-| Server SSH Identification | 11.489 ms |
-| Client KEXINIT | 12.125 ms |
-| Server KEXINIT | 12.753 ms |
-| Client Key Exchange Message | 110.453 ms |
-| Server Key Exchange Reply and NEWKEYS | 125.828 ms |
-| Client NEWKEYS | 159.660 ms |
-| Final Captured Packet | 220.442 ms |
-
-The previously recorded exact capture duration is:
-
-```text
-0.220442 seconds = 220.442 milliseconds
-```
-
-Rounded to three decimal places in seconds, this equals the original Foundation inventory duration of 0.220 seconds.
-
-The conversion is mathematically correct.
-
-The exact timestamps and additional decimal precision remain subject to raw PCAP verification.
-
-These timestamps describe the previously recorded packet sequence at the capture point.
-
-They do not represent the complete SSH login duration, authenticated session duration, or execution time of commands within the SSH session.
-
-### Previously Recorded TCP Checksum Validation
-
-The earlier Markdown states that supplementary verification of the original PCAP included independent recalculation of TCP checksums using the IPv4 pseudo-header, TCP header, and TCP payload.
-
-| Packet | Direction | Recorded TCP Checksum | Historical Validation Result |
-|---|---|---|---|
-| 1 | Client to Server | 0x2bd9 | Valid |
-| 2 | Server to Client | 0xe59d | Does not validate |
-| 3 | Client to Server | 0x9881 | Valid |
-| 4 | Client to Server | 0x3af1 | Valid |
-| 5 | Server to Client | 0xe595 | Does not validate |
-| 6 | Server to Client | 0xe5c0 | Does not validate |
-| 7 | Client to Server | 0x9814 | Valid |
-| 8 | Client to Server | 0xeb95 | Does not validate |
-| 9 | Server to Client | 0xe9f5 | Does not validate |
-| 10 | Client to Server | 0x8d7a | Valid |
-| 11 | Client to Server | 0x3911 | Valid |
-| 12 | Server to Client | 0xeb91 | Does not validate |
-| 13 | Client to Server | 0x8218 | Valid |
-| 14 | Client to Server | 0x6148 | Valid |
-| 15 | Server to Client | 0xe595 | Does not validate |
-| 16 | Client to Server | 0xba24 | Valid |
-| 17 | Server to Client | 0xe595 | Does not validate |
-| 18 | Server to Client | 0xe5c1 | Does not validate |
-| 19 | Client to Server | 0x61e2 | Valid |
-| 20 | Server to Client | 0xe695 | Does not validate |
-
-### Historical Checksum Validation Summary
-
-| Traffic Direction | Packets | Valid Checksums | Checksum Discrepancies |
-|---|---:|---:|---:|
-| Client to Server | 11 | 10 | 1 |
-| Server to Client | 9 | 0 | 9 |
-| Total | 20 | 10 | 10 |
-
-The summary counts are internally consistent with the previously recorded checksum validation table.
-
-The historical results indicate that all nine server-to-client packets and one client-to-server packet contained recorded checksum values that did not validate against their captured segments.
-
-This pattern is consistent with possible checksum offloading or virtualization-related capture behavior.
-
-However, neither the historical checksum calculations nor the proposed offloading explanation has been independently reproduced during the current documentation review.
-
-The raw PCAP is required to reproduce the checksum calculations.
-
-Additional corroborating interface and capture-point evidence would be required to establish the cause of any confirmed discrepancies.
-
-### Previously Recorded TCP Connection Termination
-
-The earlier Markdown states that the capture ends during encrypted SSH communication and that no TCP FIN or RST flags were observed.
-
-The original Foundation documentation confirms encrypted SSH communication but does not explicitly establish the absence of FIN and RST flags.
-
-The previously recorded final packet behavior and absence of connection termination flags remain subject to raw PCAP verification.
-
-The available documentation does not establish the complete TCP connection termination behavior.
-
-### Evidence Limitations
-
-The documented packet capture and Linux journal establish successful SSH connectivity, protocol negotiation, encrypted communication, public-key authentication, and a corresponding session-opening event.
-
-They do not independently establish:
-
-- Exact packet-level measurements beyond the documented source observations.
-- Exact hybrid key exchange algorithm selection.
-- Exact server host key algorithm selection.
-- The algorithm used by the user's authentication key.
-- Direction-specific encryption and compression selections.
-- Complete verification of the server's trusted identity.
-- Secure private-key storage.
-- Complete SSH implementation security.
-- Correctness of every cryptographic operation.
-- Exact SSH authentication duration.
-- Complete authenticated session duration.
-- Specific remote commands or their output.
-- Complete connection termination behavior.
-- Sustained SSH service availability.
-- Confirmed network interface offloading.
-- Reproduced TCP checksum validation.
-- Binary equivalence between historical and standardized capture filenames.
-
-A packet capture establishes network behavior observed at its capture location.
-
-Host-level authentication logs, client-side diagnostics, service configuration, and additional evidence should be correlated when investigating broader infrastructure or security issues.
+The combined evidence establishes a known-good reference for successful SSH connectivity, encrypted communication, and public-key authentication.
 
 ---
 
 ## Troubleshooting Relevance
 
-SSH packet analysis is useful when investigating:
+SSH packet analysis and authentication log correlation are useful when investigating:
 
 - TCP connection timeouts.
 - TCP connection refusals.
 - Missing SSH identification messages.
-- SSH cryptographic negotiation failures.
+- Cryptographic negotiation failures.
 - SSH key exchange failures.
-- Server host key verification failures.
-- User authentication failures.
+- Server host identity verification problems.
+- Public-key authentication failures.
+- SSH authorization problems.
 - Unexpected connection termination.
-- Differences between network connectivity and application authentication.
+- Differences between TCP connectivity and application authentication.
 - Apparent checksum discrepancies in locally captured traffic.
 
-Different observed behaviors provide different troubleshooting evidence.
+### Diagnostic Interpretation
 
 | Observed Behavior | Troubleshooting Interpretation |
 |---|---|
-| SYN without corresponding SYN/ACK or RST | Investigate reachability, routing, filtering, or service availability |
-| SYN followed by RST/ACK | Investigate connection refusal, listener state, or active rejection |
-| Successful TCP handshake without SSH identification | Investigate SSH service behavior and application-layer communication |
-| SSH identification followed by negotiation failure | Investigate algorithm compatibility or protocol configuration |
-| Client reports host key verification failure | Investigate trusted host key records and server identity |
-| Encrypted SSH communication with failed authentication logs | Investigate credentials, public-key configuration, permissions, and authentication policy |
-| Encrypted SSH communication with accepted authentication and session-opening logs | Evidence of successful authentication and session establishment |
-| Checksum discrepancies with successful protocol progression | Investigate capture location and possible offloading before concluding packet corruption |
+| SYN without corresponding SYN/ACK or RST | Investigate reachability, routing, filtering, packet loss, or destination availability |
+| SYN followed by RST/ACK | Investigate listener availability or active connection rejection |
+| Completed TCP handshake without SSH identification | Investigate SSH service behavior and application-layer communication |
+| SSH identification followed by negotiation failure | Investigate algorithm compatibility, host key verification, or SSH configuration |
+| Encrypted SSH communication with failed authentication logs | Investigate public-key configuration, credentials, permissions, or authentication policy |
+| Accepted authentication and session-opening logs correlated with the connection | Evidence of successful SSH authentication and session establishment |
+| Apparent checksum discrepancies with continued protocol progression | Investigate capture location and possible offloading before concluding packet corruption |
 
-These observations guide troubleshooting but do not independently establish the underlying root cause.
+These observations provide troubleshooting clues rather than definitive root-cause identification without supporting evidence.
 
 ### Complementary Linux Diagnostics
 
@@ -998,73 +645,89 @@ These observations guide troubleshooting but do not independently establish the 
 |---|---|
 | `ip addr show` | Verify interface addressing |
 | `ip route get 192.168.50.20` | Inspect the selected route toward Server02 when executed on Server01 |
-| `ping -c 4 192.168.50.20` | Test ICMP reachability from Server01 |
+| `ping -c 4 192.168.50.20` | Test IPv4 reachability from Server01 |
 | `nc -zv -w 3 192.168.50.20 22` | Test TCP connectivity to the SSH service |
 | `sudo ss -lntp` | Inspect listening TCP sockets on Server02 |
 | `systemctl status ssh` | Inspect SSH service status on Server02 |
 | `systemctl status ssh.socket` | Inspect SSH socket activation status when applicable |
 | `ssh -v labadmin@192.168.50.20` | Inspect client-side SSH connection and authentication diagnostics |
-| `sudo journalctl -u ssh --no-pager` | Inspect SSH service journal entries on Server02 |
-| `sudo ufw status verbose` | Inspect firewall status and policy |
-| `ls -ld ~/.ssh` | Inspect SSH directory ownership and permissions when executed as the relevant user |
-| `ls -l ~/.ssh/authorized_keys` | Inspect the relevant user's authorized public-key file on the SSH server |
+| `sudo journalctl -u ssh --no-pager` | Inspect SSH service journal entries |
+| `sudo ufw status verbose` | Inspect host-based firewall policy |
+| `ls -ld ~/.ssh` | Inspect the relevant user's SSH directory ownership and permissions |
+| `ls -l ~/.ssh/authorized_keys` | Inspect the relevant user's authorized public-key file |
 | `sudo ethtool -k enp0s8` | Inspect supported and configured interface offloading features |
 
-These commands provide complementary host-level evidence for SSH troubleshooting.
+The SSH directory and authorized_keys commands must be executed in the appropriate user account context.
 
-The original Foundation documentation confirms that Server02's Linux journal was examined.
+These commands provide supplementary host-level diagnostic references.
 
-However, the exact journal inspection command used during the original exercise is not established by the available source.
-
-The command table is a supplementary diagnostic reference and does not represent additional actions claimed to have been performed during this foundational capture.
+They are not presented as additional troubleshooting steps performed during the original foundational SSH capture.
 
 ---
 
 ## Skills Demonstrated
 
-- Wireshark packet inspection and display filtering.
-- TCP connection establishment analysis.
-- TCP flag and connection-state interpretation.
+- Wireshark packet inspection.
+- TCP three-way handshake analysis.
+- TCP endpoint identification.
 - SSH protocol identification.
-- SSH cryptographic negotiation interpretation.
-- Diffie-Hellman key exchange analysis.
+- SSH cryptographic negotiation analysis.
+- SSH key exchange interpretation.
 - Authenticated encryption interpretation.
-- SSH NEWKEYS transition analysis.
-- Bidirectional encrypted traffic analysis.
-- Differentiation between visible network metadata and protected application contents.
-- Differentiation between server host authentication and user authentication.
-- Linux systemd journal inspection.
-- Public-key authentication log analysis.
-- Network packet capture and host-level log correlation.
-- Differentiation between TCP connectivity and successful SSH authentication.
-- Network and application-layer troubleshooting.
-- Evidence-based technical documentation.
+- Encrypted application traffic analysis.
+- Network and transport metadata interpretation.
+- Plaintext and encrypted protocol differentiation.
+- Linux SSH journal inspection.
+- Public-key authentication event analysis.
+- Session-opening event analysis.
+- Packet and host-level evidence correlation.
+- Timestamp interpretation.
+- Wireshark display filtering.
+- Layered SSH connectivity troubleshooting.
+- Structured technical documentation.
 
 ---
 
 ## Key Troubleshooting Takeaway
 
-Successful TCP connection establishment does not independently establish successful SSH authentication.
+Verify IP addressing, interface configuration, routing, and transport-layer connectivity before investigating SSH authentication problems.
 
-An SSH connection can progress through TCP establishment, protocol identification, key exchange, and encrypted communication before user authentication succeeds or fails.
+Successful TCP connection establishment does not independently establish successful SSH negotiation or authentication.
 
-Distinguish server host authentication from user authentication.
+An SSH connection can progress through protocol identification, key exchange, and encrypted communication before user authentication succeeds or fails.
 
-Distinguish cryptographic algorithm negotiation from complete security assurance.
+Encrypted application contents limit direct inspection of authentication messages, remote commands, and command output.
 
-Encrypted packet contents limit direct inspection of authentication messages, remote commands, and application output.
+Correlate packet-level observations with SSH client diagnostics and server-side authentication logs.
 
-Network and transport-layer metadata remain useful for diagnosing connectivity and protocol progression.
+Use matching endpoint addresses, source ports, protocol context, and timestamps to associate network connections with host-level events.
 
-Interpret TCP checksum discrepancies in the context of capture location, traffic direction, network interface behavior, and subsequent protocol communication.
+Distinguish the documented packet capture duration from the complete authentication or session duration.
 
-Distinguish TCP error detection from SSH cryptographic integrity protection.
+Interpret apparent checksum discrepancies in the context of the capture environment before concluding that network corruption occurred.
 
-Correlate packet-level observations with client-side SSH diagnostics and server-side authentication logs before determining whether an SSH connection successfully authenticated or identifying the cause of a failure.
+---
 
-Matching source IP addresses, temporary source ports, protocol context, and nearby timestamps can connect network evidence with host-level authentication events.
+## Source Documentation
 
-Reconcile detailed packet-level observations against the original evidence before establishing definitive technical conclusions.
+This exercise is based on the original Homelab 2 documentation:
+
+- `Lab_2_Wireshark_Foundation(1).docx`
+- `Linux_Command_Reference_FINAL.docx`
+
+The original Foundation document establishes the packet count, capture duration, communication endpoints, TCP connection establishment, SSH identification strings, key exchange progression, negotiated encryption, encrypted communication, authentication events, session-opening event, and useful Wireshark display filters.
+
+The Linux Command Reference establishes the journal inspection command used to correlate successful public-key authentication with the captured SSH connection.
+
+Standard protocol explanations and supplementary diagnostic commands are distinguished from explicitly documented packet observations and executed commands.
+
+No private keys, passwords, or authentication secrets are reproduced in this documentation.
+
+---
+
+## Related Documentation
+
+- [FND-001 — HTTP Success](FND-001-http-success.md)
 
 ---
 
@@ -1074,10 +737,22 @@ Reconcile detailed packet-level observations against the original evidence befor
 
 **Classification:** Foundational Packet Analysis
 
-**Technical Outcome:** Successful SSH connection establishment, protocol identification, key exchange, encrypted communication, public-key authentication, and Linux authentication log correlation analyzed and documented.
+**TCP Connection Establishment:** Verified in the original lab documentation
 
-**Documentation Review:** Completed.
+**SSH Protocol Identification:** Documented
 
-**Evidence Verification:** Original lab documentation reviewed. Exact packet timestamps, individual TCP flags and payload lengths, detailed cryptographic algorithm selections, SSH message component lengths, historical TCP checksum validation, TCP termination flags, and capture filename equivalence remain pending raw PCAP verification.
+**SSH Key Exchange:** Documented
 
-This exercise establishes a known-good SSH connectivity and authentication reference and is not classified as a guided or independent troubleshooting ticket.
+**Negotiated Encryption:** Documented
+
+**Encrypted SSH Communication:** Documented
+
+**Public-Key Authentication:** Verified through correlated Linux journal evidence
+
+**Session-Opening Event:** Documented
+
+**Technical Outcome:** Successful SSH connection establishment, cryptographic negotiation, encrypted communication, and Linux authentication log correlation analyzed and documented.
+
+This exercise establishes a known-good reference for subsequent Linux and Wireshark troubleshooting activities.
+
+It is not classified as a guided or independent troubleshooting ticket.
