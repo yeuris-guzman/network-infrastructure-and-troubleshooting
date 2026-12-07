@@ -2,11 +2,20 @@
 
 ## Objective
 
-Analyze a successful Internet Control Message Protocol (ICMP) Echo Request and Echo Reply between two Ubuntu Server virtual machines to understand basic IPv4 reachability, request-and-reply correlation, Ethernet frame delivery, and packet-level response timing.
+Analyze a successful Internet Control Message Protocol (ICMP) Echo Request and Echo Reply exchange between two Ubuntu Server virtual machines.
 
-Establish a known-good reference for diagnosing network reachability and ICMP communication failures.
+Establish a known-good reference for:
 
-This exercise is part of the completed Wireshark foundational packet analysis activities performed before the guided and independent troubleshooting tickets.
+- Basic IPv4 reachability.
+- ICMP message identification.
+- Request and reply correlation.
+- Ethernet and IPv4 header interpretation.
+- IPv4 Time to Live (TTL) analysis.
+- Packet response-time analysis.
+- Wireshark display filtering.
+- Evidence-based connectivity troubleshooting.
+
+This exercise is part of the completed Wireshark foundational packet analysis activities.
 
 ---
 
@@ -20,7 +29,9 @@ This exercise is part of the completed Wireshark foundational packet analysis ac
 | Destination Device | Ubuntu-Server02 |
 | Destination IPv4 Address | 192.168.50.20/24 |
 | Destination MAC Address | 08:00:27:d3:71:b3 |
+| Internal Network | labnet |
 | Virtualization Platform | Oracle VirtualBox |
+| Traffic Generation Utility | ping |
 | Packet Capture Tool | tcpdump |
 | Packet Analysis Tool | Wireshark |
 
@@ -30,42 +41,50 @@ Both virtual machines operate within the same private IPv4 subnet, 192.168.50.0/
 
 ## Traffic Generation
 
-The following command was executed on Server01 to generate a single ICMP Echo Request toward Server02:
+The following command was executed on Ubuntu-Server01:
 
 ```bash
 ping -c 1 192.168.50.20
 ```
 
-The `-c 1` option limits the number of Echo Requests to one.
+The command generated an ICMP Echo Request targeting Server02.
 
-The `-c` option controls the request count rather than the ICMP payload size. The `-s` option can be used to specify the payload size.
+### Ping Options
 
-The generated traffic was captured and imported into Wireshark for detailed packet analysis.
+| Option | Purpose |
+|---|---|
+| `-c` | Specify the number of Echo Requests to send |
+| `-s` | Specify the ICMP data payload size |
+
+The `-c 1` option limits the test to one Echo Request.
+
+Changing the number of requests does not normally change the size of each individual packet.
+
+The `-s` option can be used to change the ICMP data payload size.
 
 ---
 
 ## Capture Details
 
-| Attribute | Value |
+| Attribute | Documented Value |
 |---|---|
-| Exercise Classification | Foundational Packet Analysis |
-| Original Capture Filename | 03-icmp-echo-server01-server02.pcap |
+| Historical Capture Filename | 03-icmp-echo-server01-server02.pcap |
 | Standardized Portfolio Filename | Foundation_03_ICMP_Echo_Server01_Server02.pcap |
 | Packets Captured | 2 |
-| ICMP Echo Requests | 1 |
-| ICMP Echo Replies | 1 |
-| Documented Capture Duration | 0.000 seconds (rounded) |
-| Observed Request-to-Reply Interval | 0.045 milliseconds |
-| Captured Frame Length | 98 bytes per packet |
+| Documented Capture Duration | 0.000 seconds, rounded |
+| Measured Request-to-Reply Interval | 0.045 milliseconds |
 | Data Link Protocol | Ethernet |
 | Network Protocol | IPv4 |
-| Control Message Protocol | ICMPv4 |
+| Decoded Protocol | ICMP |
+| Echo Requests | 1 |
+| Echo Replies | 1 |
+| Captured Frame Length | 98 bytes per frame |
 
-The original lab documentation identifies the historical capture filename and records the standardized filename in the foundation capture inventory.
+The original Foundation documentation confirms that the capture contains one ICMP Echo Request and one corresponding Echo Reply.
 
-Both captured packets were identified as ICMP traffic.
+The capture was analyzed in Wireshark to examine Ethernet, IPv4, and ICMP protocol information.
 
-The documented capture duration of 0.000 seconds reflects the reporting precision of the original capture inventory and does not establish that the two packets occurred simultaneously.
+The rounded capture duration does not indicate that both packets occurred simultaneously.
 
 ---
 
@@ -74,38 +93,56 @@ The documented capture duration of 0.000 seconds reflects the reporting precisio
 ### Complete ICMP Conversation
 
 | Packet | Source | Destination | Captured Length | ICMP Type | Code |
-|---:|---|---|---:|---|---:|
+|---|---|---|---:|---|---:|
 | 1 | Server01 | Server02 | 98 bytes | Echo Request (8) | 0 |
 | 2 | Server02 | Server01 | 98 bytes | Echo Reply (0) | 0 |
 
-The capture contains one ICMP Echo Request followed by its corresponding Echo Reply.
+The two packets demonstrate successful ICMP request and reply communication between the lab servers.
 
-The observed exchange provides a known-good reference for successful ICMP communication between the two lab servers.
+### Communication Flow
 
-### ICMP Echo Request — Packet 1
+```text
+Server01                         Server02
+192.168.50.10                    192.168.50.20
+
+    ICMP Echo Request ----------->
+    Type 8, Code 0
+
+        <---------- ICMP Echo Reply
+                    Type 0, Code 0
+```
+
+The measured request-to-reply interval was approximately 0.045 milliseconds.
+
+---
+
+## ICMP Echo Request — Packet 1
 
 Server01 initiates an ICMP Echo Request to test IPv4 reachability to Server02.
 
-#### Ethernet Header
+### Ethernet Header
 
-| Field | Value |
+| Field | Observed Value |
 |---|---|
 | Source MAC | 08:00:27:5f:d0:27 |
 | Destination MAC | 08:00:27:d3:71:b3 |
-| EtherType | IPv4 (0x0800) |
 
-#### IPv4 Header
+The Ethernet destination MAC identifies Server02 as the intended recipient of the frame.
 
-| Field | Value |
+### IPv4 Header
+
+| Field | Observed Value |
 |---|---|
 | Source IPv4 Address | 192.168.50.10 |
 | Destination IPv4 Address | 192.168.50.20 |
 | Time to Live (TTL) | 64 |
-| Protocol | ICMP (1) |
+| Encapsulated Protocol | ICMP |
 
-#### ICMP Header
+The IPv4 addresses identify the source and destination of the ICMP communication.
 
-| Field | Documented Observation |
+### ICMP Header
+
+| Field | Observed Value |
 |---|---|
 | Type | Echo Request (8) |
 | Code | 0 |
@@ -116,41 +153,44 @@ The ICMP type identifies the message as an Echo Request.
 
 The identifier and sequence number provide information used to correlate the request with its corresponding reply.
 
-Additional numerical header fields recorded in the earlier Markdown version are retained in the Evidence Scope and Verification section pending raw PCAP verification.
+---
 
-### ICMP Echo Reply — Packet 2
+## ICMP Echo Reply — Packet 2
 
-Server02 responds to the Echo Request by returning an ICMP Echo Reply to Server01.
+Server02 responds to the Echo Request by returning an ICMP Echo Reply toward Server01.
 
-#### Ethernet Header
+### Ethernet Header
 
-| Field | Value |
+| Field | Observed Value |
 |---|---|
 | Source MAC | 08:00:27:d3:71:b3 |
 | Destination MAC | 08:00:27:5f:d0:27 |
-| EtherType | IPv4 (0x0800) |
 
-#### IPv4 Header
+The Ethernet source and destination addresses reverse direction relative to the original request.
 
-| Field | Value |
+### IPv4 Header
+
+| Field | Observed Value |
 |---|---|
 | Source IPv4 Address | 192.168.50.20 |
 | Destination IPv4 Address | 192.168.50.10 |
 | Time to Live (TTL) | 64 |
-| Protocol | ICMP (1) |
+| Encapsulated Protocol | ICMP |
 
-#### ICMP Header
+The IPv4 source and destination addresses also reverse direction.
 
-| Field | Documented Observation |
+### ICMP Header
+
+| Field | Observed Value |
 |---|---|
 | Type | Echo Reply (0) |
 | Code | 0 |
 | Identifier | Matches original Echo Request |
 | Sequence Number | Matches original Echo Request |
 
-The Echo Reply reverses the source and destination addresses while retaining the identifier and sequence number associated with the original request.
+The Echo Reply retains the identifier and sequence number associated with the original request.
 
-Returning the original Echo Request data is expected ICMP Echo Reply behavior. The previously recorded byte-for-byte payload comparison remains subject to raw PCAP verification.
+These matching fields allow the two packets to be correlated as part of the same ICMP exchange.
 
 ---
 
@@ -162,177 +202,161 @@ Returning the original Echo Request data is expected ICMP Echo Reply behavior. T
 | Destination IPv4 | 192.168.50.20 | 192.168.50.10 |
 | ICMP Type | 8 | 0 |
 | ICMP Code | 0 | 0 |
-| Identifier | Matching | Matching |
-| Sequence Number | Matching | Matching |
+| Identifier | Original identifier | Matching identifier |
+| Sequence Number | Original sequence number | Matching sequence number |
+| IPv4 TTL | 64 | 64 |
 | Captured Frame Length | 98 bytes | 98 bytes |
 
-The reversed endpoints, matching identifiers, and matching sequence numbers support the correlation between the captured Echo Request and Echo Reply.
+The reversed endpoints, matching identifier, and matching sequence number establish the relationship between the captured Echo Request and Echo Reply.
 
 The different ICMP type values distinguish the request from the response.
 
-Unlike TCP and UDP, ICMP does not use transport-layer source and destination port numbers.
-
-ICMP Echo communication can be correlated using:
-
-- Source and destination IPv4 addresses.
-- ICMP message types and codes.
-- Identifiers.
-- Sequence numbers.
-- Payload comparison, when available.
-
-Wireshark can display both big-endian and little-endian interpretations of ICMP Echo identifiers and sequence numbers.
-
-The exact numerical identifier and sequence values recorded in the earlier Markdown use the big-endian interpretation and remain subject to raw PCAP verification.
+ICMP uses message types and codes rather than TCP or UDP port numbers.
 
 ---
 
 ## Layer 2 and Layer 3 Correlation
 
-Both the Ethernet MAC addresses and IPv4 addresses reverse direction between the request and reply.
+### Layer 2 — Ethernet
 
-| Field | Echo Request | Echo Reply |
+| Packet | Source MAC | Destination MAC |
 |---|---|---|
-| Source MAC | 08:00:27:5f:d0:27 | 08:00:27:d3:71:b3 |
-| Destination MAC | 08:00:27:d3:71:b3 | 08:00:27:5f:d0:27 |
-| Source IPv4 | 192.168.50.10 | 192.168.50.20 |
-| Destination IPv4 | 192.168.50.20 | 192.168.50.10 |
+| Echo Request | 08:00:27:5f:d0:27 | 08:00:27:d3:71:b3 |
+| Echo Reply | 08:00:27:d3:71:b3 | 08:00:27:5f:d0:27 |
 
 The observed MAC addresses match the IPv4-to-MAC address mappings previously examined during FND-002.
 
+### Layer 3 — IPv4
+
+| Packet | Source IPv4 | Destination IPv4 |
+|---|---|---|
+| Echo Request | 192.168.50.10 | 192.168.50.20 |
+| Echo Reply | 192.168.50.20 | 192.168.50.10 |
+
+Both the Ethernet MAC addresses and IPv4 addresses reverse direction between the request and reply.
+
 This demonstrates the relationship between local Ethernet frame delivery, IPv4 addressing, and ICMP communication.
 
-### Protocol Encapsulation
+### Protocol Identification
 
-| Protocol Field | Value | Purpose |
-|---|---|---|
-| Ethernet EtherType | 0x0800 | Identifies IPv4 as the Ethernet payload |
-| IPv4 Protocol Number | 1 | Identifies ICMP as the IPv4 payload protocol |
+The following values describe standard protocol identifiers applicable to Ethernet-encapsulated ICMPv4 communication:
 
-Unlike ARP, which is encapsulated directly within Ethernet, ICMPv4 messages are carried within IPv4 packets.
+| Protocol Field | Standard Value |
+|---|---|
+| Ethernet EtherType for IPv4 | 0x0800 |
+| IPv4 Protocol Number for ICMP | 1 |
+| ICMP Echo Request Type | 8 |
+| ICMP Echo Reply Type | 0 |
+| ICMP Echo Request and Reply Code | 0 |
 
-These protocol identifiers provide the context needed to interpret the Ethernet, IPv4, and ICMP layers in Wireshark.
+The EtherType and IPv4 protocol number are included as standard protocol references.
+
+The ICMP types and codes were explicitly observed in the documented capture.
 
 ---
 
-## ICMP Checksum Analysis
+## ICMP Checksum Interpretation
 
-The ICMPv4 checksum is calculated using the one's-complement sum of the ICMP message, including its header and payload.
+ICMP includes a checksum field used to detect certain forms of corruption within the ICMP message.
 
-During checksum generation, the checksum field is initially set to zero. The one's complement of the resulting sum is then stored in the checksum field.
+The ICMPv4 checksum is calculated over the ICMP message, including its header and payload.
 
-Unlike TCP and UDP checksum calculations over IPv4, the ICMPv4 checksum does not include an IPv4 pseudo-header.
+A valid checksum indicates that no corruption was detected by the checksum calculation.
 
-A valid ICMP checksum indicates that no corruption was detected by the checksum calculation.
+It does not provide cryptographic authentication or guarantee detection of every possible transmission error.
 
-However, checksum validation does not provide:
+The ICMP checksum also covers the message type field, which differs between Echo Requests and Echo Replies.
 
-- Cryptographic authentication.
-- Protection against intentional message modification.
-- A guarantee that every possible transmission error will be detected.
-
-The earlier Markdown version recorded checksum values for both packets and stated that independent validation had been performed.
-
-Those historical observations are retained in the Evidence Scope and Verification section.
-
-The checksum validation procedure has not been independently reproduced during the current documentation review because the raw PCAP is not available for inspection.
+This section provides protocol interpretation rather than a claim that the original packet checksums were independently recalculated or validated.
 
 ---
 
 ## Packet Length Analysis
 
-The original lab documentation confirms that both captured Ethernet frames were 98 bytes.
+The original Foundation documentation confirms that both captured Ethernet frames were 98 bytes.
 
-The following protocol breakdown is consistent with an untagged Ethernet frame containing an IPv4 packet without IP options and a standard Linux ping payload.
+### Standard Protocol Structure
 
-| Protocol Component | Length |
+| Protocol Component | Standard or Example Length |
 |---|---:|
-| Ethernet Header | 14 bytes |
-| IPv4 Header | 20 bytes |
+| Untagged Ethernet Header | 14 bytes |
+| IPv4 Header Without Options | 20 bytes |
 | ICMP Echo Header | 8 bytes |
-| ICMP Payload | 56 bytes |
-| Total Captured Length | 98 bytes |
+| Example ICMP Data Payload | 56 bytes |
+| Combined Example Length | 98 bytes |
 
-The corresponding IPv4 packet length would be:
+Under the illustrated conditions, the IPv4 packet length would be:
 
 ```text
-IPv4 header:       20 bytes
-ICMP Echo header:   8 bytes
-ICMP payload:      56 bytes
-Total:             84 bytes
+20 + 8 + 56 = 84 bytes
 ```
 
 Including the Ethernet header:
 
 ```text
-Ethernet header:   14 bytes
-IPv4 packet:       84 bytes
-Total:             98 bytes
+14 + 84 = 98 bytes
 ```
 
-The reported 56-byte ICMP payload is consistent with the normal Linux ping default when no alternative payload size is specified.
+This calculation demonstrates a conventional protocol structure consistent with the documented 98-byte captured frames.
 
-However, expected protocol behavior and mathematically consistent calculations do not substitute for inspection of the actual packet fields.
+The individual component lengths are presented as an explanatory example rather than independently verified measurements of the original packet headers and payload.
 
-The total captured length of 98 bytes per packet is supported by the original lab documentation.
+Captured frame lengths should not automatically be interpreted as complete physical on-wire transmission lengths.
 
-The exact IPv4 header length, IPv4 Total Length field, and ICMP payload length recorded in the earlier Markdown remain subject to raw PCAP verification.
-
-These calculations describe the expected captured representation rather than the complete physical on-wire transmission overhead.
+Capture environments may omit certain Ethernet overhead, including the Frame Check Sequence (FCS).
 
 ---
 
 ## Time to Live (TTL) Analysis
 
-Both captured IPv4 packets contain a TTL value of 64.
+Both captured IPv4 packets contained a TTL value of 64.
+
+| Packet | Observed IPv4 TTL |
+|---|---:|
+| Echo Request | 64 |
+| Echo Reply | 64 |
 
 TTL limits the lifetime of an IPv4 packet and is decremented during router forwarding.
 
-The two virtual machines communicate within the same IPv4 subnet using their respective destination MAC addresses.
+The two virtual machines communicate directly within the same IPv4 subnet, 192.168.50.0/24.
 
-The observed Ethernet addressing and documented lab topology are consistent with direct local-network communication without an intermediate IP router.
+The observed Ethernet addressing and documented network topology are consistent with direct local-network communication without an intermediate IP router.
+
+No routed hop was observed between the two systems in the documented exchange.
 
 TTL alone does not establish the number of traversed routers unless the original TTL value is known.
-
-The TTL field should therefore be interpreted alongside the documented network topology, routing information, and Ethernet addressing.
 
 ---
 
 ## ICMP Response-Time Analysis
 
-The original lab documentation records an observed ICMP request-to-reply interval of 0.045 milliseconds.
-
-This interval is equivalent to 45 microseconds.
-
-| Measurement | Value |
-|---|---:|
-| Observed Request-to-Reply Interval | 0.045 milliseconds |
-| Equivalent Interval | 45 microseconds |
-| Equivalent Interval in Seconds | 0.000045 seconds |
-| Documented Rounded Capture Duration | 0.000 seconds |
-
-The unit conversions are:
+The original Foundation documentation records a measured response time of:
 
 ```text
-0.045 milliseconds = 45 microseconds
-45 microseconds = 0.000045 seconds
+0.045 milliseconds
 ```
 
-Because the documented capture contains only one Echo Request and its corresponding Echo Reply, the observed response interval is consistent with the capture duration.
+### Measurement Conversion
 
-The interval represents the observed request-to-reply timing at the capture point.
+| Unit | Equivalent Value |
+|---|---:|
+| Milliseconds | 0.045 ms |
+| Microseconds | 45 µs |
+| Seconds | 0.000045 s |
 
-This measurement may include:
+The capture inventory reports a rounded duration of 0.000 seconds.
 
-- Packet transit time.
+The documented 0.045-millisecond request-to-reply interval is consistent with that rounded duration.
+
+The measurement represents the observed request-to-reply interval at the capture point.
+
+It may include:
+
+- Network transit time.
 - Endpoint processing time.
 - Virtualization-related timing effects.
-- Capture-related timing effects.
 
-It should not be interpreted as a pure one-way network latency measurement.
-
-The observed packet capture interval is also not necessarily identical to the round-trip time reported by the ping utility.
-
-The original lab documentation does not provide a separate ping-reported round-trip time for comparison.
+The measured interval should not be interpreted as pure one-way network latency or isolated endpoint processing time.
 
 One corresponding reply was observed for the single captured request.
 
@@ -342,7 +366,7 @@ Although no unanswered request was observed in this capture, a single successful
 
 ## Wireshark Display Filters
 
-The following display filters were practiced during the foundational exercise:
+The original Foundation documentation confirms that the following seven display filters were practiced during the exercise:
 
 | Display Filter | Purpose |
 |---|---|
@@ -354,21 +378,20 @@ The following display filters were practiced during the foundational exercise:
 | `icmp && ip.addr == 192.168.50.20` | Display ICMP traffic involving Server02 |
 | `icmp.type == 8 \|\| icmp.type == 0` | Display ICMP Echo Requests or Echo Replies |
 
-These filters were used to isolate ICMP traffic, distinguish requests from replies, identify communication direction, and combine filtering conditions.
+These filters were used to identify ICMP traffic, distinguish message types, inspect communication direction, and combine filtering conditions.
 
-### Additional Diagnostic Filters
-
-The following filters provide additional ways to isolate similar ICMP communication:
+### Supplementary Diagnostic Filters
 
 | Display Filter | Purpose |
 |---|---|
 | `icmp && ip.addr == 192.168.50.10` | Display ICMP traffic involving Server01 |
 | `icmp && ip.addr == 192.168.50.10 && ip.addr == 192.168.50.20` | Isolate ICMP traffic between both lab servers |
-| `icmp.ident == 1102 && icmp.seq == 1` | Isolate ICMP messages matching the previously recorded big-endian identifier and sequence number |
 
-The numerical identifier and sequence values used in the final supplementary filter remain subject to raw PCAP verification.
+Identifier and sequence number fields can also be used to correlate specific ICMP exchanges.
 
-These supplementary filters represent additional diagnostic references rather than filters claimed as having been executed during this specific foundational exercise.
+Their actual values should be obtained from the packet details before constructing an identifier-specific display filter.
+
+These supplementary filters provide reusable diagnostic references rather than additional filters confirmed to have been executed during the original exercise.
 
 Display filters change which recorded packets are displayed without modifying the original capture.
 
@@ -376,106 +399,24 @@ Display filters change which recorded packets are displayed without modifying th
 
 ## Findings
 
-The documented packet capture demonstrated:
+The original documented packet analysis demonstrated:
 
-- Successful ICMP Echo Request and Echo Reply communication.
+- Two captured ICMP packets.
+- One ICMP Echo Request and one corresponding Echo Reply.
+- Successful ICMP communication between the lab servers.
 - Bidirectional IPv4 communication for the observed exchange.
 - Identification of ICMP message types and codes.
-- Request-and-reply correlation using matching identifiers and sequence numbers.
-- Ethernet and IPv4 header inspection.
+- Request and reply correlation using matching identifiers and sequence numbers.
+- Ethernet source and destination MAC address identification.
+- IPv4 source and destination address identification.
+- Reversal of Ethernet and IPv4 endpoints between the request and reply.
 - Consistency with previously observed IPv4-to-MAC address mappings.
-- IPv4 TTL interpretation.
-- Captured Ethernet frame length inspection.
-- An observed request-to-reply interval of 0.045 milliseconds.
-- ICMP-specific Wireshark display filtering.
+- An IPv4 TTL value of 64 in both packets.
+- A captured frame length of 98 bytes for both packets.
+- An approximately 0.045-millisecond request-to-reply interval.
+- Practical Wireshark ICMP display filtering.
 
 The captured exchange establishes a known-good reference for successful ICMP reachability between the two lab servers.
-
----
-
-## Evidence Scope and Verification
-
-The original Wireshark Foundation documentation supports the capture inventory, traffic generation command, communication endpoints, MAC addresses, ICMP message types and codes, matching identifiers and sequence numbers, TTL values, captured frame lengths, observed response interval, and practiced display filters.
-
-Additional packet-level details recorded in the earlier Markdown version are retained below for reference pending final verification against the original PCAP.
-
-### Previously Recorded Packet Fields
-
-| Field | Echo Request | Echo Reply |
-|---|---|---|
-| IPv4 Header Length | 20 bytes | 20 bytes |
-| IPv4 Total Length | 84 bytes | 84 bytes |
-| ICMP Checksum | 0xecc8 | 0xf4c8 |
-| Identifier (Big-Endian) | 1102 (0x044e) | 1102 (0x044e) |
-| Sequence Number (Big-Endian) | 1 (0x0001) | 1 (0x0001) |
-| ICMP Payload Length | 56 bytes | 56 bytes |
-| ICMP Payload Contents | Original payload | Identical payload |
-
-The previously recorded hexadecimal and decimal identifier values are mathematically consistent.
-
-```text
-0x044e = 1102
-0x0001 = 1
-```
-
-The exact numerical packet fields and byte-for-byte payload comparison remain subject to raw PCAP verification.
-
-The original lab documentation confirms that the identifiers and sequence numbers matched but does not independently establish their exact numerical values.
-
-### Previously Recorded Checksum Validation
-
-The earlier Markdown version stated that independent verification of the original PCAP confirmed both ICMP checksums were valid.
-
-| Packet | Previously Recorded Checksum | Previously Recorded Result |
-|---|---|---|
-| Echo Request | 0xecc8 | Valid |
-| Echo Reply | 0xf4c8 | Valid |
-
-The relationship between the previously recorded checksum values is mathematically consistent with the ICMP message type changing from 8 to 0, assuming all other relevant message bytes remain unchanged.
-
-```text
-0xecc8 + 0x0800 = 0xf4c8
-```
-
-This relationship does not independently establish that either checksum is valid or that the remaining message bytes are identical.
-
-Independent checksum validation requires inspection of the complete ICMP message and reproduction of the checksum calculation.
-
-The previously recorded checksum values and validation results remain subject to raw PCAP verification.
-
-### Previously Recorded Packet Timestamps
-
-| Event | Relative Timestamp |
-|---|---:|
-| ICMP Echo Request | 0 microseconds |
-| ICMP Echo Reply | 45 microseconds |
-
-The relative timestamps are consistent with the documented request-to-reply interval of 0.045 milliseconds.
-
-The response interval is supported by the original lab documentation, while the exact raw packet timestamp fields remain subject to PCAP verification.
-
-Binary equivalence between the historical and standardized capture filenames also remains pending verification.
-
-### Evidence Limitations
-
-The documented exchange establishes successful ICMP communication for the specific observed request and reply.
-
-It does not independently establish:
-
-- Sustained network reliability.
-- Long-term zero packet loss.
-- Representative network latency.
-- Accessibility of TCP or UDP ports.
-- Successful DNS resolution.
-- SSH or HTTP service availability.
-- Correct operation of every network path.
-- Absence of unrelated network or infrastructure faults.
-
-Matching ICMP identifiers and sequence numbers support request-and-reply correlation.
-
-Payload comparison and checksum validation can provide additional packet-level evidence when the complete raw packet contents are available.
-
-A packet capture establishes network behavior observed at its capture location and should be correlated with host-side evidence when investigating broader infrastructure or application problems.
 
 ---
 
@@ -486,20 +427,30 @@ ICMP analysis is useful when investigating:
 - Host reachability failures.
 - Missing Echo Replies.
 - Network interface failures.
+- Neighbor resolution problems.
 - Routing and next-hop problems.
 - Firewall filtering of ICMP traffic.
 - Potential packet loss.
 - Response-time abnormalities.
 
-A successful Echo Reply provides evidence of ICMP reachability for the observed exchange.
+### Diagnostic Interpretation
 
-However, unsuccessful ping communication does not necessarily indicate that a destination host is offline.
+| Observed Behavior | Troubleshooting Interpretation |
+|---|---|
+| Echo Request followed by corresponding Echo Reply | ICMP communication succeeded for the observed exchange |
+| Echo Request without corresponding Echo Reply | Investigate filtering, reachability, packet loss, or destination availability |
+| Destination Unreachable message | Investigate the specific ICMP code, routing, neighbor resolution, or destination conditions |
+| Time Exceeded message | Investigate TTL expiration or other conditions identified by the ICMP code |
+| Successful ICMP communication with unsuccessful TCP connectivity | Investigate transport-layer filtering and destination listeners |
+| Successful ICMP communication with unsuccessful HTTP requests | Investigate application availability, configuration, or permissions |
 
-ICMP traffic may be filtered, rate-limited, or affected by other network conditions even when other services remain operational.
+These observations provide troubleshooting clues rather than definitive root-cause identification without supporting evidence.
 
-### Complementary Linux Diagnostic Commands
+Unsuccessful ping communication does not necessarily indicate that a destination host is offline.
 
-Packet-level observations should be correlated with complementary Linux diagnostic commands.
+ICMP traffic may be filtered, rate-limited, or affected by other network conditions.
+
+### Complementary Linux Diagnostics
 
 | Diagnostic Command | Purpose |
 |---|---|
@@ -507,50 +458,76 @@ Packet-level observations should be correlated with complementary Linux diagnost
 | `ip link show` | Inspect network interface state |
 | `ip route get 192.168.50.20` | Inspect the selected route toward Server02 when executed on Server01 |
 | `ip neigh show` | Inspect neighbor table entries |
-| `ping -c 4 192.168.50.20` | Perform an additional ICMP reachability test from Server01 |
+| `ping -c 4 192.168.50.20` | Perform an additional IPv4 reachability test from Server01 |
 | `sudo ufw status verbose` | Inspect UFW firewall status and policy |
 | `nc -zv -w 3 192.168.50.20 80` | Test TCP connectivity to the expected HTTP service |
 | `curl http://192.168.50.20` | Test HTTP application-layer communication |
 
-These commands provide complementary host-level evidence when investigating network connectivity and service availability failures.
+These commands provide supplementary host-level and application-level diagnostic references.
 
-They represent general troubleshooting guidance rather than additional commands claimed as having been executed during this specific foundational exercise.
+They are not presented as additional troubleshooting steps performed during this foundational packet analysis exercise.
 
 ---
 
 ## Skills Demonstrated
 
-- Wireshark packet inspection and display filtering.
-- Ethernet frame analysis.
-- IPv4 header inspection.
-- ICMPv4 protocol analysis.
-- ICMP message type and code interpretation.
-- ICMP request-and-reply correlation.
-- Identifier and sequence-number interpretation.
-- Ethernet and IPv4 address correlation.
+- Wireshark packet inspection.
+- ICMP Echo Request and Echo Reply analysis.
+- IPv4 reachability verification.
+- ICMP type and code interpretation.
+- Request and reply correlation.
+- Ethernet header interpretation.
+- IPv4 header interpretation.
+- MAC and IPv4 address correlation.
 - IPv4 TTL interpretation.
-- Captured frame length analysis.
-- Request-to-reply timing analysis.
-- Network reachability verification.
-- Layer 2 and Layer 3 troubleshooting.
-- Differentiation between network reachability and application availability.
-- Evidence-based technical documentation.
+- Captured frame-length interpretation.
+- Packet response-time analysis.
+- Wireshark display filtering.
+- Layered network troubleshooting.
+- Evidence-based diagnostic interpretation.
+- Structured technical documentation.
 
 ---
 
 ## Key Troubleshooting Takeaway
 
-Successful ICMP communication establishes basic IP reachability for the observed exchange but does not independently confirm TCP connectivity, UDP service availability, DNS resolution, or successful application-layer communication.
+Verify IP addressing, interface state, routing, and neighbor resolution when investigating network connectivity failures.
 
-Correlate Echo Requests and Echo Replies using their endpoints, message types, identifiers, and sequence numbers rather than relying solely on packet counts.
+An observed ICMP Echo Request followed by its corresponding Echo Reply provides evidence that the request reached the destination and that a corresponding response returned to the capture point.
 
-Payload comparison and checksum validation can provide additional corroboration when the complete packet evidence is available.
+Successful ICMP communication establishes basic IP reachability for the observed exchange.
+
+It does not independently confirm:
+
+- TCP connectivity.
+- UDP service availability.
+- DNS resolution.
+- SSH availability.
+- HTTP application functionality.
+
+Correlate Echo Requests and Echo Replies using their endpoints, identifiers, and sequence numbers rather than relying solely on packet counts.
 
 Use ICMP as an initial diagnostic tool, then verify the specific transport protocol, destination port, and application service associated with the reported issue.
 
-Correlate packet-level observations with interface configuration, routing decisions, neighbor table state, firewall policies, and relevant service diagnostics before establishing the root cause of a connectivity failure.
-
 State only what the available packet evidence supports.
+
+---
+
+## Source Documentation
+
+This exercise is based on the original Homelab 2 documentation:
+
+- `Lab_2_Wireshark_Foundation(1).docx`
+
+The original Foundation document establishes the traffic generation command, packet sequence, Ethernet and IPv4 endpoints, ICMP types and codes, matching identifiers and sequence numbers, TTL values, captured frame lengths, response interval, and practiced Wireshark display filters.
+
+Standard protocol explanations and supplementary diagnostic commands are distinguished from measurements and activities explicitly documented during the original exercise.
+
+---
+
+## Related Documentation
+
+- [FND-002 — ARP Request and Reply](FND-002-arp-request-reply.md)
 
 ---
 
@@ -560,8 +537,16 @@ State only what the available packet evidence supports.
 
 **Classification:** Foundational Packet Analysis
 
-**Technical Outcome:** Successful ICMP Echo Request and Echo Reply analyzed and documented.
+**ICMP Echo Request and Reply:** Verified in the original lab documentation
 
-**Evidence Verification:** Original lab documentation reviewed. Exact numerical identifiers, sequence values, checksum values, historical checksum validation, detailed packet header measurements, payload comparison, raw packet timestamps, and capture filename equivalence remain pending raw PCAP verification.
+**IPv4 Reachability:** Verified for the observed exchange
 
-This exercise establishes a known-good ICMP communication baseline and is not classified as a guided or independent troubleshooting ticket.
+**Layer 2 and Layer 3 Correlation:** Documented
+
+**Wireshark ICMP Filtering:** Completed
+
+**Technical Outcome:** Successful ICMP Echo Request and Echo Reply communication analyzed and documented.
+
+This exercise establishes a known-good reference for subsequent Linux and Wireshark troubleshooting activities.
+
+It is not classified as a guided or independent troubleshooting ticket.
