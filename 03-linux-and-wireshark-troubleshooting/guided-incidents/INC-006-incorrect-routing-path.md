@@ -18,9 +18,15 @@
 | Root Cause | Incorrect Destination-Specific Host Route |
 | Tools | Linux CLI, iproute2, ping, tcpdump, Wireshark |
 
-This guided troubleshooting exercise demonstrates structured investigation of a destination-specific external IPv4 connectivity failure despite operational local connectivity and network interfaces.
+This guided troubleshooting ticket demonstrates structured investigation of a destination-specific external IPv4 connectivity failure despite operational local connectivity and network interfaces.
 
-The investigation combines Linux connectivity testing, routing-table interpretation, destination-specific route inspection, ARP and ICMP packet analysis, corrective route removal, and post-resolution connectivity verification.
+The investigation combines Linux connectivity testing, destination-specific route inspection, ARP and ICMP packet analysis, incorrect-route identification, corrective route removal, and post-resolution connectivity verification.
+
+An incorrect /32 host route caused Server02 to treat the external destination 1.1.1.1 as directly reachable through its private network interface.
+
+Removing the incorrect route restored the intended path through the VirtualBox NAT gateway.
+
+Subsequent raw packet capture verification confirmed three unanswered ARP requests for the remote destination during the failure and six packets demonstrating successful gateway resolution and ICMP communication following the repair.
 
 ---
 
@@ -30,15 +36,15 @@ The investigation combines Linux connectivity testing, routing-table interpretat
 |---|---|
 | Affected Host | Ubuntu-Server02 |
 | Local Test Host | Ubuntu-Server01 |
-| Server01 Private IPv4 Address | 192.168.50.10/24 |
-| Server02 Private IPv4 Address | 192.168.50.20/24 |
+| Server01 Private IPv4 | 192.168.50.10/24 |
+| Server02 Private IPv4 | 192.168.50.20/24 |
 | Private IPv4 Subnet | 192.168.50.0/24 |
 | Private Network Interface | enp0s8 |
 | Private Network Type | VirtualBox Internal Network |
 | Private Network Name | labnet |
 | External Network Interface | enp0s3 |
 | External Network Type | VirtualBox NAT |
-| Server02 NAT IPv4 Address | 10.0.2.15/24 |
+| Server02 NAT IPv4 | 10.0.2.15/24 |
 | NAT Gateway | 10.0.2.2 |
 | External Test Destination | 1.1.1.1 |
 | Neighbor Resolution Protocol | ARP |
@@ -47,13 +53,21 @@ The investigation combines Linux connectivity testing, routing-table interpretat
 | Packet Capture Tool | tcpdump |
 | Packet Analysis Tool | Wireshark |
 
-Server02 uses separate network interfaces for private lab communication and external connectivity through VirtualBox NAT.
+Server02 uses separate network interfaces for private lab communication and external connectivity.
 
-The private interface provides communication with Server01 over the internal lab network.
+The private interface, enp0s8, provides communication with Server01 through the internal lab network.
 
-The NAT interface provides the intended path toward external IPv4 destinations.
+The NAT interface, enp0s3, provides the intended path toward external IPv4 destinations through the VirtualBox NAT gateway.
 
-The exercise investigates a routing failure affecting the external test destination rather than a complete network interface outage.
+### Verified MAC Address Information
+
+| Interface or Device | MAC Address |
+|---|---|
+| Server02 Private Interface | 08:00:27:d3:71:b3 |
+| Server02 NAT Interface | 08:00:27:e1:e4:d6 |
+| VirtualBox NAT Gateway | 52:54:00:12:35:00 |
+
+All three MAC addresses were directly verified in the supplied original packet captures.
 
 ---
 
@@ -67,17 +81,18 @@ Server02 could communicate normally with Server01 on the private lab network but
 
 Both network interfaces remained operational.
 
-The troubleshooting objectives were to:
+### Troubleshooting Objectives
 
 - Establish the scope of the connectivity failure.
 - Compare local and external connectivity.
-- Inspect the selected route toward the affected destination.
-- Identify the outgoing interface and selected source IPv4 address.
+- Inspect the route selected for the affected destination.
+- Identify the selected outgoing interface.
+- Identify the selected source IPv4 address.
 - Capture and analyze ARP and ICMP traffic.
-- Determine why the external destination was being treated as directly reachable.
+- Determine why the remote destination was treated as directly reachable.
 - Identify the incorrect destination-specific route.
 - Remove the incorrect route.
-- Verify the restored next-hop gateway and outgoing interface.
+- Verify the restored next-hop gateway.
 - Verify successful gateway ARP resolution.
 - Verify restored external ICMP communication.
 - Correlate host-level and packet-level evidence.
@@ -90,21 +105,23 @@ The troubleshooting objectives were to:
 
 | Verification Item | Observed Result |
 |---|---|
-| Local Connectivity to Server01 | Operational |
+| Local Connectivity | Operational |
 | Private Network Interface | Operational |
 | NAT Network Interface | Operational |
 | External Destination | 1.1.1.1 |
-| External Connectivity Test | Failed |
+| External Connectivity | Failed |
 | Linux Diagnostic Message | Destination Host Unreachable |
 | Initial Ping Packet Loss | 100% |
 | Selected Outgoing Interface | enp0s8 |
-| Selected Source IPv4 Address | 192.168.50.20 |
+| Selected Source IPv4 | 192.168.50.20 |
 | ARP Target | 1.1.1.1 |
 | ARP Replies | None observed |
 
 The initial symptoms established that the failure affected the tested external destination while local communication remained operational.
 
-The continued availability of both interfaces justified investigating route selection rather than immediately restarting network interfaces or modifying firewall configuration.
+The continued availability of both interfaces justified investigating route selection rather than immediately restarting interfaces or modifying unrelated network configuration.
+
+The successful local connectivity test did not independently establish that all external destinations or application services were operational.
 
 ---
 
@@ -122,9 +139,9 @@ ping -c 3 1.1.1.1
 
 | Component | Purpose |
 |---|---|
-| `ping` | Test IP reachability using ICMP Echo messages |
-| `-c 3` | Limit the test to three Echo Request attempts |
-| `1.1.1.1` | Specify the external IPv4 destination |
+| ping | Test IP reachability using ICMP Echo messages |
+| -c 3 | Limit the test to three Echo Request attempts |
+| 1.1.1.1 | Specify the external IPv4 destination |
 
 ### Documented Diagnostic Result
 
@@ -136,7 +153,7 @@ The connectivity test reported 100% packet loss.
 
 Communication with Server01 at 192.168.50.10 remained successful.
 
-The exact original local ping command and packet-count option are not specified in the primary source.
+The primary guided incident document does not specify the complete original local ping command.
 
 ### Connectivity Scope
 
@@ -144,21 +161,24 @@ The exact original local ping command and packet-count option are not specified 
 |---|---|
 | Server02 to Server01 | Successful |
 | Server02 to 1.1.1.1 | Failed |
-| Both Network Interfaces | Operational |
+| Private Interface | Operational |
+| NAT Interface | Operational |
 
-These observations established that the problem was not a complete loss of network connectivity.
+These observations established that the problem was not a complete loss of host connectivity.
 
 The external connectivity test used a literal IPv4 address, so DNS resolution of the destination was unnecessary.
 
 This does not independently establish that DNS services were tested or operational.
 
-The Destination Host Unreachable message represents documented host-level diagnostic evidence.
+### Terminal Diagnostic Versus Captured Traffic
 
-It does not independently establish that an ICMP Destination Unreachable packet was present in the saved failure capture.
+The Destination Host Unreachable message represents host-level diagnostic evidence.
 
-For similar incidents, IP addressing, subnet configuration, and interface state should be verified before proceeding with additional routing diagnostics.
+Direct inspection of the supplied failure PCAP confirms that it contains three ARP requests and no ICMP packets.
 
-Corresponding supplementary commands are included later in this ticket.
+The terminal message must not be described as an ICMP Destination Unreachable packet observed in the supplied capture.
+
+For similar incidents, IPv4 addressing, subnet configuration, and interface state should also be verified before proceeding with additional routing diagnostics.
 
 ---
 
@@ -174,10 +194,10 @@ ip route get 1.1.1.1
 
 | Component | Purpose |
 |---|---|
-| `ip` | Inspect or manage Linux networking configuration |
-| `route` | Access routing information |
-| `get` | Determine the selected route toward a destination |
-| `1.1.1.1` | Specify the affected external destination |
+| ip | Inspect or manage Linux networking configuration |
+| route | Access routing information |
+| get | Determine the selected route toward a destination |
+| 1.1.1.1 | Specify the affected destination |
 
 ### Documented Incorrect Route Selection
 
@@ -191,8 +211,8 @@ ip route get 1.1.1.1
 |---|---|
 | Destination | 1.1.1.1 |
 | Outgoing Interface | enp0s8 |
-| Selected Source IPv4 Address | 192.168.50.20 |
-| Next-Hop Gateway | Not specified in the selected route |
+| Selected Source IPv4 | 192.168.50.20 |
+| Next-Hop Gateway | Not specified |
 | Route Behavior | Destination treated as directly reachable |
 | Intended External Interface | enp0s3 |
 
@@ -202,6 +222,19 @@ Linux was treating 1.1.1.1 as directly reachable through enp0s8 instead of selec
 
 The route inspection provided host-level evidence of an incorrect destination-specific routing decision.
 
+### Why ip route get Was Important
+
+The command identifies the route Linux selects for a specified destination.
+
+It can reveal the selected:
+
+- Outgoing interface.
+- Source IPv4 address.
+- Next-hop gateway, when applicable.
+- Destination-specific routing path.
+
+This makes it particularly useful when a routing table contains multiple routes that could match a destination.
+
 ---
 
 ### Step 3 — Capture and Analyze ARP and ICMP Traffic
@@ -210,35 +243,39 @@ ARP and ICMP traffic was captured on Server02's private interface, enp0s8, using
 
 The resulting packet observations were analyzed in Wireshark.
 
-The original guided troubleshooting document confirms tcpdump usage but does not specify the exact original capture command.
+The original guided troubleshooting document confirms tcpdump usage but does not specify the complete original capture command.
 
 ### Documented ARP Request
 
 ```text
-Who has 1.1.1.1? Tell 192.168.50.20
+Who has 1.1.1.1?
+Tell 192.168.50.20
 ```
 
-The original guided troubleshooting document establishes that the failure capture contained three unanswered broadcast ARP requests for 1.1.1.1.
+The original guided documentation establishes that the failure capture contained three unanswered broadcast ARP requests for 1.1.1.1.
 
-### Documented Packet Findings
+Subsequent direct inspection of the supplied PCAP confirmed the complete three-packet inventory.
+
+### Verified Packet Findings
 
 | Verification Item | Result |
 |---|---|
 | Capturing Device | Server02 |
-| Capture Interface | enp0s8 |
-| ARP Sender IPv4 Address | 192.168.50.20 |
-| ARP Target IPv4 Address | 1.1.1.1 |
+| Documented Capture Interface | enp0s8 |
+| ARP Sender IPv4 | 192.168.50.20 |
+| ARP Sender MAC | 08:00:27:d3:71:b3 |
+| ARP Target IPv4 | 1.1.1.1 |
 | ARP Delivery Type | Broadcast |
-| Documented ARP Requests | 3 |
-| Corresponding ARP Replies | None observed |
+| ARP Requests | 3 |
+| ARP Replies | 0 |
+| IPv4 Packets | 0 |
+| ICMP Packets | 0 |
 
 The packet observations established that Server02 was attempting to resolve the external destination directly through ARP on its private network.
 
 This behavior was consistent with the incorrect route selected by Linux.
 
-The original source establishes three unanswered ARP requests but does not explicitly establish the complete failure capture inventory or the absence of every other protocol.
-
-Exact packet counts beyond the documented ARP observations require original PCAP verification.
+The intended next-hop gateway was not the target of the captured ARP requests.
 
 ---
 
@@ -256,15 +293,33 @@ The route directed the destination through:
 enp0s8
 ```
 
-The /32 prefix identifies a single IPv4 destination.
+The /32 prefix identifies one specific IPv4 destination.
 
 The incorrect route caused Linux to treat 1.1.1.1 as directly reachable through the private interface.
 
 This prevented the intended next-hop gateway path from being selected for the affected destination.
 
-The complete original routing-table output is not reproduced because the primary source does not provide a complete routing-table transcript.
+### Longest Prefix Matching
 
-The existence of the incorrect host route is supported by the documented routing diagnosis and corrective route-removal command.
+When multiple routes match a destination within the applicable routing table, the longest matching destination prefix normally takes precedence.
+
+For example:
+
+| Route Prefix | Meaning |
+|---|---|
+| 0.0.0.0/0 | Default route |
+| 192.168.50.0/24 | Private subnet route |
+| 1.1.1.1/32 | Destination-specific host route |
+
+A /32 route matching 1.1.1.1 is more specific than a /0 default route.
+
+Consequently, an incorrect /32 route can override the intended default gateway path for that particular destination.
+
+This explains the documented routing behavior.
+
+The example prefixes provide technical context rather than a complete reconstructed historical routing-table transcript.
+
+The original documentation establishes the incorrect host route and the selected gateway path following its removal.
 
 ---
 
@@ -278,125 +333,69 @@ Linux consequently attempted to resolve the external destination directly throug
 
 The unanswered ARP requests prevented normal unicast IPv4 communication with the tested external destination.
 
+### Failure Sequence
+
+```text
+Incorrect 1.1.1.1/32 route
+          |
+          v
+Linux selects enp0s8
+          |
+          v
+Destination treated as on-link
+          |
+          v
+ARP requests for 1.1.1.1
+          |
+          v
+No ARP reply observed
+          |
+          v
+Neighbor resolution fails
+          |
+          v
+External IPv4 delivery fails
+```
+
 ### Supporting Evidence
 
 - Local connectivity with Server01 remained operational.
 - Both network interfaces remained operational.
 - The external ping test reported 100% packet loss.
 - Linux reported Destination Host Unreachable.
-- The selected route incorrectly identified enp0s8.
+- Route inspection selected enp0s8.
 - The selected source IPv4 address was 192.168.50.20.
-- Wireshark showed three unanswered broadcast ARP requests for 1.1.1.1.
-- An incorrect destination-specific host route was identified.
-- Removing the incorrect route restored the intended gateway path.
-- Gateway ARP resolution succeeded after the repair.
-- ICMP communication with the external destination resumed.
+- The failure capture contained three unanswered ARP requests.
+- All three ARP requests targeted 1.1.1.1.
+- The incorrect destination-specific host route was identified.
+- Removing the route restored the intended gateway path.
+- Successful gateway ARP resolution followed the repair.
+- ICMP Echo Request/Reply communication resumed.
 
 ### Root Cause Classification
 
 | Category | Finding |
 |---|---|
-| Local IPv4 Connectivity | Operational |
-| Network Interface Availability | Operational |
-| External Route Selection | Incorrect |
-| Selected Private Interface | Inappropriate for the external destination |
-| Direct ARP Resolution of External Destination | Unsuccessful |
-| Intended Gateway Path | Not selected during the failure |
-| Primary Root Cause | Incorrect destination-specific host route |
+| Local Connectivity | Operational |
+| Private Interface | Operational |
+| NAT Interface | Operational |
+| Route Selection | Incorrect |
+| Selected ARP Target | Incorrect for intended path |
+| Neighbor Resolution | Unsuccessful |
+| External IPv4 Connectivity | Failed |
+| Primary Root Cause | Incorrect host route |
 
-The original failure was not established as a default gateway outage, DNS failure, interface outage, external server outage, or firewall restriction.
+### Evidence Limitation
 
-The documented root cause was an incorrect routing decision affecting the specific external destination.
+The unanswered ARP requests establish unsuccessful neighbor resolution during the captured interval.
 
----
+They do not independently establish the complete routing configuration.
 
-## 5. IPv4 Route Selection and Longest-Prefix Matching
-
-Linux uses routing information to determine the appropriate path toward an IPv4 destination.
-
-Within the applicable routing table, longest-prefix matching favors the most specific matching destination prefix.
-
-### Common IPv4 Route Prefixes
-
-| Route Type | Example | Prefix Length |
-|---|---|---|
-| Default Route | 0.0.0.0/0 | /0 |
-| Subnet Route | 192.168.50.0/24 | /24 |
-| Host Route | 1.1.1.1/32 | /32 |
-
-A /32 host route identifies one IPv4 destination.
-
-A /0 default route provides a less-specific match for destinations without a more-specific applicable route.
-
-### Illustrative Route Comparison
-
-```text
-Destination: 1.1.1.1
-
-Matching route A:
-1.1.1.1/32 dev enp0s8
-
-Matching route B:
-default via 10.0.2.2 dev enp0s3
-
-Within the applicable routing table,
-the /32 route is more specific than /0.
-```
-
-This example illustrates why an incorrect host route can override an otherwise appropriate default route.
-
-It is not presented as a complete reproduction of the original routing table.
-
-### Routing Policy Considerations
-
-Linux routing policy rules can influence which routing table is consulted.
-
-Route selection can therefore involve:
-
-- Routing policy rules.
-- Applicable routing tables.
-- Destination prefix specificity.
-- Route metrics and preferences.
-- Selected outgoing interfaces.
-- Next-hop gateway information.
-- Source address selection.
-
-Longest-prefix matching should be interpreted within the applicable routing-table and policy context.
-
-The original exercise establishes that removing the incorrect host route restored the intended gateway path.
-
-It does not establish that every routing table or policy rule was independently inspected.
+The documented route inspection and corrective route removal establish the specific underlying routing problem.
 
 ---
 
-## 6. Directly Connected and Gateway-Based Communication
-
-### Directly Connected Destination
-
-When an IPv4 destination is treated as directly reachable over Ethernet, the host normally attempts to resolve that destination's hardware address.
-
-### Remote Destination Through a Gateway
-
-When the selected route identifies a next-hop gateway, the host normally resolves the gateway's hardware address rather than the remote destination's hardware address.
-
-### Address Resolution Comparison
-
-| Characteristic | Direct Destination | Remote Destination via Gateway |
-|---|---|---|
-| ARP Target | Destination IPv4 address | Next-hop gateway IPv4 address |
-| Ethernet Destination | Destination host MAC | Next-hop gateway MAC |
-| IPv4 Destination | Intended destination | Intended remote destination |
-| Gateway Forwarding | Not required for direct delivery | Required for the selected remote path |
-
-The incorrect route caused Linux to apply directly connected destination behavior to 1.1.1.1.
-
-The corrected route restored gateway-based communication.
-
-ARP is a local-link protocol and does not independently discover the physical MAC address of a remote Internet endpoint.
-
----
-
-## 7. Resolution
+## 5. Resolution
 
 The incorrect destination-specific host route was removed from Server02.
 
@@ -410,927 +409,1427 @@ sudo ip route del 1.1.1.1/32 dev enp0s8
 
 | Component | Purpose |
 |---|---|
-| `sudo` | Execute with elevated privileges |
-| `ip` | Manage Linux networking configuration |
-| `route` | Access routing configuration |
-| `del` | Remove the specified route |
-| `1.1.1.1/32` | Identify the incorrect destination-specific host route |
-| `dev enp0s8` | Identify the associated private interface |
+| sudo | Execute with authorized elevated privileges |
+| ip | Manage Linux networking configuration |
+| route | Access routing configuration |
+| del | Remove the specified route |
+| 1.1.1.1/32 | Identify the destination-specific host route |
+| dev enp0s8 | Identify the associated outgoing interface |
 
-Removing the incorrect route allowed Linux to select the intended gateway path toward the external destination.
+Removing the incorrect host route allowed Linux to select the intended gateway path.
 
-### Resolution Scope
-
-The documented corrective action removed the incorrect active route.
-
-The original guided troubleshooting document does not establish additional corrective actions involving:
-
-- Default gateway replacement.
-- Static ARP entry creation.
-- Neighbor-table flushing.
-- Network interface restart.
-- Firewall configuration changes.
-- DNS configuration changes.
-- Netplan configuration changes.
-- VirtualBox network attachment changes.
-- System reboot.
-
-No additional corrective actions are attributed to the original exercise.
-
----
-
-## 8. Post-Resolution Route Verification
-
-After removing the incorrect route, the selected path was inspected again.
-
-### Documented Verification Command
-
-```bash
-ip route get 1.1.1.1
-```
-
-### Documented Corrected Route Selection
+### Documented Post-Repair Route
 
 ```text
 1.1.1.1 via 10.0.2.2 dev enp0s3 src 10.0.2.15
 ```
 
-### Corrected Route Interpretation
+### Why This Corrected the Failure
+
+The incorrect /32 route had directed traffic toward the private network.
+
+Removing it eliminated the incorrect destination-specific routing decision.
+
+Linux subsequently selected gateway 10.0.2.2 through enp0s3.
+
+Instead of attempting to resolve the remote destination directly through ARP, Server02 resolved the local next-hop gateway's MAC address.
+
+Successful ICMP communication followed.
+
+### Before-and-After Comparison
+
+| Attribute | Before | After |
+|---|---|---|
+| Destination | 1.1.1.1 | 1.1.1.1 |
+| Outgoing Interface | enp0s8 | enp0s3 |
+| Source IPv4 | 192.168.50.20 | 10.0.2.15 |
+| Selected Next Hop | Direct destination | 10.0.2.2 |
+| ARP Target | 1.1.1.1 | 10.0.2.2 |
+| ARP Resolution | Failed | Successful |
+| ICMP Connectivity | Failed | Successful |
+
+### Resolution Scope
+
+The documented corrective action removed the incorrect runtime route.
+
+The original guided documentation does not establish additional corrective actions involving:
+
+- Network interface restarts.
+- Firewall rule changes.
+- DNS configuration changes.
+- Netplan configuration changes.
+- VirtualBox adapter reconfiguration.
+- Operating system restart.
+- Manual addition of a replacement default route.
+- Static neighbor-table entries.
+
+No additional corrective actions are attributed to the original ticket.
+
+The ip route del command modifies the runtime routing table.
+
+It does not independently establish that the incorrect route was removed from any persistent configuration or would remain absent following a reboot.
+
+---
+
+## 6. Post-Resolution Verification
+
+### Step 1 — Verify Correct Route Selection
+
+The selected route was inspected again using:
+
+```bash
+ip route get 1.1.1.1
+```
+
+### Documented Corrected Route
+
+```text
+1.1.1.1 via 10.0.2.2 dev enp0s3 src 10.0.2.15
+```
+
+### Verified Route Parameters
 
 | Parameter | Corrected Value |
 |---|---|
 | Destination | 1.1.1.1 |
 | Next-Hop Gateway | 10.0.2.2 |
 | Outgoing Interface | enp0s3 |
-| Selected Source IPv4 Address | 10.0.2.15 |
-| Network Path | VirtualBox NAT |
-| Route Selection | Restored |
+| Selected Source IPv4 | 10.0.2.15 |
 
-### Before and After Comparison
-
-| Attribute | Before Resolution | After Resolution |
-|---|---|---|
-| Destination | 1.1.1.1 | 1.1.1.1 |
-| Outgoing Interface | enp0s8 | enp0s3 |
-| Selected Source IPv4 | 192.168.50.20 | 10.0.2.15 |
-| Next-Hop Gateway | Not specified | 10.0.2.2 |
-| Destination Treatment | Directly reachable | Reachable through gateway |
-| Route Selection | Incorrect | Corrected |
-
-The corrected route established that Linux was selecting the intended outgoing interface and next-hop gateway.
-
-Subsequent ARP and ICMP verification provided additional evidence that the corrected path was operational.
+The corrected route established that Linux selected the intended NAT-side gateway path.
 
 ---
 
-## 9. Post-Resolution Connectivity Verification
+### Step 2 — Repeat the External Connectivity Test
 
-After verifying the corrected route, external connectivity was tested again.
-
-### Documented Verification Command
+The original guided documentation confirms the following post-resolution test:
 
 ```bash
 ping -c 2 1.1.1.1
 ```
 
-### Command Breakdown
+### Documented Result
 
-| Component | Purpose |
-|---|---|
-| `ping` | Test IP reachability using ICMP Echo messages |
-| `-c 2` | Limit the test to two Echo Request attempts |
-| `1.1.1.1` | Specify the external test destination |
+```text
+0% packet loss
+```
 
-### Documented Verification Results
-
-| Verification Item | Result |
-|---|---|
-| External Destination | 1.1.1.1 |
-| Ping Test Count | 2 |
-| Packet Loss | 0% |
-| ICMP Echo Replies | Successfully received |
-| Tested External Connectivity | Restored |
-
-The original guided troubleshooting document confirms that the subsequent connectivity test succeeded with 0% packet loss.
-
-The exact original minimum, average, maximum, and deviation values from the ping output are not reproduced because the primary source does not establish those statistics.
-
-Successful communication with the tested destination does not independently establish connectivity to every external destination or the availability of every external application service.
+The successful ping established restored ICMP reachability to the tested external IPv4 destination.
 
 ---
 
-## 10. Post-Resolution Gateway ARP Verification
+### Step 3 — Verify Gateway ARP Resolution
 
-After correcting the route, the repaired traffic was captured and analyzed in Wireshark.
+The repaired traffic was captured and analyzed in Wireshark.
 
-The original guided troubleshooting document establishes that Server02 resolved the intended gateway through ARP.
+Server02 successfully resolved gateway 10.0.2.2 through ARP.
 
-### Documented Gateway
-
-```text
-10.0.2.2
-```
-
-### Documented ARP Verification Results
-
-| Verification Item | Result |
-|---|---|
-| Source Device | Server02 |
-| Intended Outgoing Interface | enp0s3 |
-| Selected Source IPv4 Address | 10.0.2.15 |
-| ARP Target | 10.0.2.2 |
-| Gateway ARP Resolution | Successful |
-| Direct ARP for External Destination | No longer required by the corrected route |
-
-### Conceptual Gateway Resolution Flow
-
-```text
-Server02                         NAT Gateway
-10.0.2.15                        10.0.2.2
-
-    ARP Request -------------------->
-    Who has 10.0.2.2?
-
-        <------------------- ARP Reply
-        Gateway hardware address
-
-    Next-hop MAC resolved
-```
-
-This diagram illustrates the documented gateway-resolution relationship.
-
-It does not reproduce exact captured MAC addresses, packet timestamps, frame lengths, or the complete successful capture inventory.
-
-The exact gateway MAC address recorded in the historical repository analysis requires original PCAP verification.
-
----
-
-## 11. Wireshark Failure Capture Analysis
-
-The original guided troubleshooting document establishes three unanswered broadcast ARP requests for the external destination.
-
-### Source-Confirmed Failure Observations
-
-| Protocol or Event | Documented Result |
-|---|---|
-| Capture Interface | enp0s8 |
-| ARP Sender IPv4 Address | 192.168.50.20 |
-| ARP Target IPv4 Address | 1.1.1.1 |
-| Broadcast ARP Requests | 3 |
-| Corresponding ARP Replies | 0 |
-| External Connectivity Test | Failed |
-
-### Conceptual Failure Communication
-
-```text
-Server02                    Private Lab Network
-192.168.50.20               enp0s8
-
-    ARP Request -------------------->
-    Who has 1.1.1.1?
-
-    No reply
-
-    ARP Request -------------------->
-    Who has 1.1.1.1?
-
-    No reply
-
-    ARP Request -------------------->
-    Who has 1.1.1.1?
-
-    No reply
-
-    External destination unreachable
-```
-
-The three unanswered ARP requests are explicitly supported by the primary source.
-
-The complete packet inventory, exact packet timestamps, Ethernet frame lengths, retry intervals, and full ARP header values require original capture verification.
-
-### Failure Interpretation
-
-The packet observations were consistent with the incorrect directly reachable route selected by Linux.
-
-The external destination was being treated as a local neighbor on the private network.
-
-The packet evidence did not independently establish the complete routing configuration.
-
-Correlating the packet observations with the documented route inspection established the actual routing failure.
-
----
-
-## 12. Wireshark Successful Capture Analysis
-
-After the incorrect route was removed, Wireshark showed successful gateway ARP resolution followed by ICMP communication with the external destination.
-
-### Source-Confirmed Successful Observations
-
-| Event | Documented Result |
-|---|---|
-| Selected Gateway | 10.0.2.2 |
-| Gateway ARP Resolution | Successful |
-| ICMP Source IPv4 Address | 10.0.2.15 |
-| ICMP Destination IPv4 Address | 1.1.1.1 |
-| ICMP Echo Requests | Observed |
-| ICMP Echo Replies | Observed |
-| Tested External Connectivity | Restored |
-
-### Conceptual Successful Communication
-
-```text
-Server02              NAT Gateway          External Destination
-10.0.2.15             10.0.2.2             1.1.1.1
-
-    ARP Request --------->
-
-    <---------- ARP Reply
-
-    ICMP Echo Request -------------------------->
-
-    <---------------------------- ICMP Echo Reply
-
-    External connectivity restored
-```
-
-The diagram illustrates the documented communication relationship.
-
-It does not establish the complete external forwarding path, NAT translation mechanism, or exact packet inventory.
-
-### Historical Supplementary Capture Analysis
-
-The original repository Markdown included additional packet-specific analysis describing:
-
-- A six-packet successful capture.
-- One gateway ARP request.
-- One gateway ARP reply.
-- Two ICMP Echo Request/Reply pairs.
-- Three outbound and three inbound packets.
-- Exact Ethernet source and destination addresses.
-- Individual frame lengths.
-- ICMP identifiers and sequence numbers.
-- ICMP payload comparisons.
-- Packet-specific timing measurements.
-
-These details remain historical supplementary observations pending original PCAP verification.
-
-The original two-packet ping test is independently supported by the guided troubleshooting document.
-
-The exact number of packets recorded in the successful capture must be verified separately rather than inferred from the ping command alone.
-
----
-
-## 13. ARP Protocol Analysis
-
-Address Resolution Protocol (ARP) provides IPv4-to-hardware address resolution on applicable local networks.
-
-For IPv4 communication over Ethernet, ARP commonly establishes the hardware address required for local frame delivery.
-
-### Standard Ethernet and ARP Fields
-
-| Field | Standard Value or Purpose |
-|---|---|
-| Ethernet EtherType for ARP | 0x0806 |
-| ARP Hardware Type for Ethernet | 1 |
-| ARP Protocol Type for IPv4 | 0x0800 |
-| Hardware Address Length | 6 bytes |
-| Protocol Address Length | 4 bytes |
-| ARP Request Operation | 1 |
-| ARP Reply Operation | 2 |
-| Sender Hardware Address | Hardware address of the sender |
-| Sender Protocol Address | IPv4 address of the sender |
-| Target Hardware Address | Target hardware address when known or applicable |
-| Target Protocol Address | IPv4 address being resolved |
-
-These values describe standard Ethernet/IPv4 ARP protocol structure.
-
-They do not independently establish the complete captured header inventory of every INC-006 packet.
-
-### Broadcast ARP Requests
-
-The standard Ethernet broadcast destination is:
-
-```text
-ff:ff:ff:ff:ff:ff
-```
-
-A conventional broadcast ARP request may contain an all-zero target hardware address when the required hardware address is unknown.
-
-The original source confirms broadcast ARP requests during the failure condition.
-
-The exact ARP target hardware address field requires original packet verification for this ticket.
-
-### Incorrect and Correct ARP Targets
-
-| Condition | ARP Target |
-|---|---|
-| Incorrect Direct Route | 1.1.1.1 |
-| Correct Gateway Route | 10.0.2.2 |
-
-This change in ARP behavior provides meaningful packet-level evidence of the corrected routing decision.
-
----
-
-## 14. Ethernet Frame Length and Trailing-Byte Analysis
-
-### Standard Ethernet/IPv4 ARP Message Structure
-
-| Component | Standard Length |
-|---|---|
-| Hardware Type | 2 bytes |
-| Protocol Type | 2 bytes |
-| Hardware Address Length | 1 byte |
-| Protocol Address Length | 1 byte |
-| Operation | 2 bytes |
-| Sender Hardware Address | 6 bytes |
-| Sender Protocol Address | 4 bytes |
-| Target Hardware Address | 6 bytes |
-| Target Protocol Address | 4 bytes |
-| Total ARP Message | 28 bytes |
-
-A standard untagged Ethernet header contains 14 bytes.
-
-### Illustrative ARP Frame Accounting
-
-```text
-14-byte Ethernet header
-+ 28-byte ARP message
-= 42 bytes before padding and FCS
-```
-
-A conventional minimum Ethernet frame contains 64 bytes including the four-byte Frame Check Sequence (FCS).
-
-Excluding the FCS, the corresponding minimum frame length is 60 bytes.
-
-For a conventional untagged ARP frame:
-
-```text
-14-byte Ethernet header
-+ 28-byte ARP message
-+ 18 bytes of padding
-= 60 bytes excluding FCS
-```
-
-Including the FCS:
-
-```text
-60 bytes
-+ 4-byte FCS
-= 64 bytes
-```
-
-These calculations illustrate standard Ethernet frame accounting.
-
-They do not independently establish the recorded frame lengths of the original INC-006 packets.
-
-### Historical Gateway ARP Reply Analysis
-
-The original repository Markdown recorded a 64-byte gateway ARP reply and described 22 additional captured bytes beyond the standard Ethernet header and ARP message.
-
-The historical arithmetic is:
-
-```text
-64 - 14 - 28 = 22 additional bytes
-```
-
-The calculation is mathematically correct.
-
-However, the original frame length and trailing-byte contents require raw PCAP verification.
-
-The historical analysis also described the additional bytes as zeros.
-
-That byte-level observation remains unverified.
-
-The additional bytes must not automatically be classified as:
-
-- Ethernet padding.
-- A retained Frame Check Sequence.
-- A combination of padding and FCS.
-- Additional ARP message content.
-
-The exact interpretation depends on the original frame contents, capture metadata, and virtual network implementation.
-
-### Capture-Specific Considerations
-
-Packet captures may represent frames differently depending on:
-
-- Capture location.
-- Data-link type.
-- Virtual network implementation.
-- Network adapter behavior.
-- Capture configuration.
-- Ethernet padding visibility.
-- FCS retention.
-
-Ethernet padding does not increase the length of the ARP message itself.
-
-A captured frame length does not necessarily represent every byte transmitted on a physical Ethernet medium.
-
----
-
-## 15. ICMP Communication Analysis
-
-Internet Control Message Protocol (ICMP) supports IPv4 diagnostic and error-reporting functions.
-
-ICMP Echo Request and Echo Reply messages are commonly used to test basic IP reachability.
-
-### Standard ICMP Echo Message Types
-
-| Message | Type | Code |
-|---|---|---|
-| Echo Request | 8 | 0 |
-| Echo Reply | 0 | 0 |
-
-The IPv4 protocol number for ICMP is 1.
-
-### Standard ICMP Echo Fields
-
-| Field | Purpose |
-|---|---|
-| Type | Identify the ICMP message category |
-| Code | Provide additional message classification |
-| Checksum | Support message integrity checking |
-| Identifier | Support correlation of related Echo messages |
-| Sequence Number | Support correlation and ordering of Echo exchanges |
-| Data | Carry the Echo message payload |
-
-### Documented ICMP Communication
+### Verified Gateway Mapping
 
 | Parameter | Value |
 |---|---|
-| Guest-Side Request Source | 10.0.2.15 |
-| Request Destination | 1.1.1.1 |
-| Reply Source | 1.1.1.1 |
-| Guest-Side Reply Destination | 10.0.2.15 |
-| Communication Result | Successful |
+| Gateway IPv4 | 10.0.2.2 |
+| Gateway MAC | 52:54:00:12:35:00 |
+| Server02 NAT IPv4 | 10.0.2.15 |
+| Server02 NAT MAC | 08:00:27:e1:e4:d6 |
 
-The original guided troubleshooting document establishes successful ICMP Echo Request/Reply communication between 10.0.2.15 and 1.1.1.1.
-
-### Illustrative ICMP Length Accounting
-
-The conventional ICMP Echo header contains eight bytes.
-
-For an example containing 56 bytes of Echo data:
-
-```text
-8-byte ICMP Echo header
-+ 56-byte Echo data
-= 64-byte ICMP message
-```
-
-Assuming a standard 20-byte IPv4 header without options:
-
-```text
-20-byte IPv4 header
-+ 64-byte ICMP message
-= 84-byte IPv4 packet
-```
-
-Assuming an untagged 14-byte Ethernet header:
-
-```text
-14-byte Ethernet header
-+ 84-byte IPv4 packet
-= 98 bytes excluding FCS
-```
-
-These calculations illustrate conventional protocol overhead.
-
-The exact ICMP data length, IPv4 header length, IPv4 total length, and captured frame lengths of the original INC-006 packets require original PCAP verification.
-
-### Identifier and Sequence Correlation
-
-ICMP identifiers and sequence numbers support correlation of Echo Requests with corresponding Echo Replies.
-
-Echo Replies return the corresponding Echo Request data.
-
-The original repository Markdown recorded a specific ICMP identifier, sequence numbers, and payload comparisons.
-
-These capture-specific observations require original packet verification.
-
-### TTL Interpretation
-
-Time to Live (TTL) limits the forwarding lifetime of an IPv4 packet.
-
-The historical repository analysis included specific TTL observations.
-
-Those exact values require original PCAP verification.
-
-An observed TTL value alone does not independently establish the complete external network path or the exact number of intermediate router hops without additional context.
+The supplied successful PCAP directly confirms the gateway ARP request/reply exchange.
 
 ---
 
-## 16. Layer 2 and Layer 3 Address Analysis
+### Step 4 — Verify Successful ICMP Communication
 
-Ethernet and IPv4 addressing serve different communication functions.
+Following successful gateway resolution, the supplied capture contains two ICMP Echo Request/Reply pairs between:
 
-Ethernet addresses identify local link-layer communication endpoints.
+```text
+10.0.2.15
+1.1.1.1
+```
 
-IPv4 addresses identify network-layer communication endpoints.
+### Verification Results
 
-### Expected Outbound Addressing Relationship
-
-For the documented corrected gateway path:
-
-| Addressing Field | Expected Value or Role |
+| Verification Item | Result |
 |---|---|
-| Ethernet Source | Server02 NAT interface MAC |
-| Ethernet Destination | Next-hop gateway MAC |
+| Incorrect Host Route Removal | Documented |
+| Correct Gateway Selection | Verified |
+| Correct Outgoing Interface | Verified |
+| Correct Source IPv4 | Verified |
+| Gateway ARP Request | Observed |
+| Gateway ARP Reply | Observed |
+| ICMP Echo Requests | 2 observed |
+| ICMP Echo Replies | 2 observed |
+| Post-Repair Ping Packet Loss | 0% |
+| Tested External IPv4 Connectivity | Restored |
+
+The successful ping and packet observations establish restored reachability to the tested external IPv4 destination.
+
+They do not independently establish DNS resolution, HTTPS connectivity, application availability, or complete external network performance.
+
+---
+
+## 7. Verified Raw Packet Captures
+
+Two original packet captures were supplied for this guided troubleshooting ticket.
+
+### Failure Capture
+
+Actual supplied filename:
+
+`Scenario_06_Routing_Path_Failure(1).pcap`
+
+### Success Capture
+
+Actual supplied filename:
+
+`Scenario_06_Routing_Path_Success(1).pcap`
+
+### Capture Comparison
+
+| Attribute | Failure | Success |
+|---|---|---|
+| File Format | Classic PCAP | Classic PCAP |
+| File Size | 198 bytes | 618 bytes |
+| Packet Records | 3 | 6 |
+| ARP Requests | 3 | 1 |
+| ARP Replies | 0 | 1 |
+| ICMP Echo Requests | 0 | 2 |
+| ICMP Echo Replies | 0 | 2 |
+| Capture Duration | 2.044958 s | 1.051651 s |
+| ARP Target | 1.1.1.1 | 10.0.2.2 |
+| Neighbor Resolution | Unsuccessful | Successful |
+| IPv4 Communication | Not observed | Successful ICMP |
+
+### Evidence Integrity
+
+All nine packet records across both supplied captures were directly inspected during subsequent portfolio verification.
+
+All packet records were complete, with matching captured and original frame lengths.
+
+Both original supplied PCAPs were preserved without modification.
+
+Their corresponding copies in the corrected master archive are byte-identical to the supplied files.
+
+Byte-for-byte equivalence with separately retained historical capture files has not been established.
+
+The complete original commands used to save the supplied captures are not independently established.
+
+---
+
+## 8. Verified Failure Capture Analysis
+
+The supplied failure capture contains three Ethernet ARP request frames.
+
+All three requests originated from Server02's private network interface and targeted the external IPv4 address 1.1.1.1.
+
+### Complete Failure Packet Sequence
+
+| Frame | Relative Time | Frame Length | Event |
+|---|---|---|---|
+| 1 | 0.000000 s | 42 bytes | Broadcast ARP Request |
+| 2 | 1.022529 s | 42 bytes | Broadcast ARP Request |
+| 3 | 2.044958 s | 42 bytes | Broadcast ARP Request |
+
+### Verified Ethernet Fields
+
+All three failure frames contain the following Ethernet fields:
+
+| Field | Value |
+|---|---|
+| Source MAC | 08:00:27:d3:71:b3 |
+| Destination MAC | ff:ff:ff:ff:ff:ff |
+| EtherType | 0x0806 |
+| Encapsulated Protocol | ARP |
+
+The Ethernet destination is the broadcast MAC address.
+
+This allows the request to be distributed within the applicable private Ethernet broadcast domain.
+
+### Verified ARP Fields
+
+| Field | Value |
+|---|---|
+| Hardware Type | 1 — Ethernet |
+| Protocol Type | 0x0800 — IPv4 |
+| Hardware Address Length | 6 bytes |
+| Protocol Address Length | 4 bytes |
+| Operation Code | 1 — Request |
+| Sender Hardware Address | 08:00:27:d3:71:b3 |
+| Sender Protocol Address | 192.168.50.20 |
+| Target Hardware Address | 00:00:00:00:00:00 |
+| Target Protocol Address | 1.1.1.1 |
+
+### ARP Request Interpretation
+
+```text
+Who has 1.1.1.1?
+Tell 192.168.50.20
+```
+
+Server02 advertised its private IPv4 and MAC addresses while requesting the hardware address associated with the external destination.
+
+The request targeted 1.1.1.1 rather than the intended local gateway.
+
+This was consistent with Linux treating the remote destination as directly reachable through enp0s8.
+
+### Failure Communication Flow
+
+```text
+Server02
+192.168.50.20
+      |
+      v
+Private interface enp0s8
+      |
+      v
+ARP Request for 1.1.1.1
+      |
+      v
+No reply observed
+```
+
+The supplied capture contains three repetitions of this unsuccessful ARP request.
+
+### Failure Capture Findings
+
+- Three broadcast ARP requests were observed.
+- All three originated from Server02.
+- All three targeted 1.1.1.1.
+- No ARP replies were captured.
+- No IPv4 packets were captured.
+- No ICMP Echo Requests were captured.
+- No ICMP Echo Replies were captured.
+- No ICMP Destination Unreachable packets were captured.
+
+The failure capture establishes unsuccessful neighbor resolution during the recorded interval.
+
+It does not independently establish whether unrelated traffic existed outside the capture scope.
+
+---
+
+## 9. ARP Request Timing Analysis
+
+### Verified Request Intervals
+
+| Interval | Duration |
+|---|---|
+| Frame 1 to Frame 2 | 1.022529 s |
+| Frame 2 to Frame 3 | 1.022429 s |
+| First to Last Frame | 2.044958 s |
+
+The observed ARP requests occurred approximately one second apart.
+
+These intervals are consistent with repeated attempts to resolve the destination hardware address.
+
+### Timing Limitations
+
+The supplied capture does not independently establish:
+
+- The complete Linux neighbor retry configuration.
+- The exact configured ARP retransmission timer.
+- The complete number of attempts outside the capture.
+- The precise time at which neighbor resolution failed.
+- The complete duration of the original connectivity test.
+- The total incident or repair duration.
+
+The recorded intervals describe the supplied packet evidence rather than the complete operating system neighbor-resolution process.
+
+---
+
+## 10. Verified Success Capture Analysis
+
+The supplied successful capture contains six packets demonstrating restored gateway resolution and external ICMP communication.
+
+### Complete Success Packet Sequence
+
+| Frame | Event | Frame Length |
+|---|---|---|
+| 1 | Broadcast ARP Request for Gateway | 42 bytes |
+| 2 | Gateway ARP Reply | 64 bytes |
+| 3 | ICMP Echo Request | 98 bytes |
+| 4 | ICMP Echo Reply | 98 bytes |
+| 5 | ICMP Echo Request | 98 bytes |
+| 6 | ICMP Echo Reply | 98 bytes |
+
+### Verified Relative Timestamps
+
+| Frame | Relative Time |
+|---|---|
+| 1 | 0.000000 s |
+| 2 | 0.000211 s |
+| 3 | 0.000216 s |
+| 4 | 0.034728 s |
+| 5 | 1.007201 s |
+| 6 | 1.051651 s |
+
+### Verified Protocol Distribution
+
+| Protocol | Packet Count |
+|---|---|
+| ARP Requests | 1 |
+| ARP Replies | 1 |
+| ICMP Echo Requests | 2 |
+| ICMP Echo Replies | 2 |
+| Total | 6 |
+
+### Successful Communication Flow
+
+```text
+Server02
+10.0.2.15
+      |
+      v
+ARP for gateway 10.0.2.2
+      |
+      v
+Gateway ARP Reply
+      |
+      v
+ICMP Request to 1.1.1.1
+      |
+      v
+ICMP Reply from 1.1.1.1
+      |
+      v
+Second ICMP Request
+      |
+      v
+Second ICMP Reply
+```
+
+The flow summarizes the logical communication sequence observed in the supplied capture.
+
+The capture observes the local NAT-side Ethernet traffic.
+
+It does not directly observe every intermediate external network hop.
+
+### Interpretation
+
+The initial ARP exchange established successful resolution of the intended local next-hop gateway.
+
+Two ICMP Echo Request/Reply pairs subsequently demonstrated restored communication with the tested external IPv4 destination.
+
+The successful capture corroborates the documented route correction.
+
+---
+
+## 11. Verified Gateway ARP Exchange
+
+### Frame 1 — Broadcast ARP Request
+
+| Field | Value |
+|---|---|
+| Ethernet Source | 08:00:27:e1:e4:d6 |
+| Ethernet Destination | ff:ff:ff:ff:ff:ff |
+| EtherType | 0x0806 |
+| ARP Operation | 1 — Request |
+| Sender IPv4 | 10.0.2.15 |
+| Sender MAC | 08:00:27:e1:e4:d6 |
+| Target IPv4 | 10.0.2.2 |
+| Target MAC | 00:00:00:00:00:00 |
+| Captured Frame Length | 42 bytes |
+
+### ARP Request Interpretation
+
+```text
+Who has 10.0.2.2?
+Tell 10.0.2.15
+```
+
+Server02 requested the hardware address associated with its selected local gateway.
+
+Unlike the failure capture, the ARP target was the gateway rather than the remote destination.
+
+---
+
+### Frame 2 — Gateway ARP Reply
+
+| Field | Value |
+|---|---|
+| Ethernet Source | 52:54:00:12:35:00 |
+| Ethernet Destination | 08:00:27:e1:e4:d6 |
+| EtherType | 0x0806 |
+| ARP Operation | 2 — Reply |
+| Sender IPv4 | 10.0.2.2 |
+| Sender MAC | 52:54:00:12:35:00 |
+| Target IPv4 | 10.0.2.15 |
+| Target MAC | 08:00:27:e1:e4:d6 |
+| Captured Frame Length | 64 bytes |
+
+### ARP Reply Interpretation
+
+```text
+10.0.2.2 is at
+52:54:00:12:35:00
+```
+
+The gateway supplied its MAC address in response to Server02's request.
+
+The reply was transmitted directly to Server02's NAT-side MAC address.
+
+### Troubleshooting Significance
+
+The initial successful ARP exchange establishes the key difference between the failure and success conditions.
+
+During the failure, Server02 attempted to resolve 1.1.1.1 directly through the private interface.
+
+Following the route correction, Server02 successfully resolved gateway 10.0.2.2 through the intended NAT-side network.
+
+Successful external ICMP communication followed.
+
+---
+
+## 12. Verified MAC Address and Next-Hop Analysis
+
+### Verified Address Mappings
+
+| Interface or Device | IPv4 Address | MAC Address |
+|---|---|---|
+| Server02 Private Interface | 192.168.50.20 | 08:00:27:d3:71:b3 |
+| Server02 NAT Interface | 10.0.2.15 | 08:00:27:e1:e4:d6 |
+| VirtualBox NAT Gateway | 10.0.2.2 | 52:54:00:12:35:00 |
+
+The MAC addresses were directly verified from the supplied captures.
+
+### Outgoing ICMP Ethernet Fields
+
+Frames 3 and 5 contain:
+
+| Field | Value |
+|---|---|
+| Ethernet Source | 08:00:27:e1:e4:d6 |
+| Ethernet Destination | 52:54:00:12:35:00 |
+| EtherType | 0x0800 |
 | IPv4 Source | 10.0.2.15 |
 | IPv4 Destination | 1.1.1.1 |
-| Encapsulated Protocol | ICMP |
 
-### Expected Inbound Addressing Relationship
+### Incoming ICMP Ethernet Fields
 
-| Addressing Field | Expected Value or Role |
+Frames 4 and 6 contain:
+
+| Field | Value |
 |---|---|
-| Ethernet Source | Local gateway MAC |
-| Ethernet Destination | Server02 NAT interface MAC |
+| Ethernet Source | 52:54:00:12:35:00 |
+| Ethernet Destination | 08:00:27:e1:e4:d6 |
+| EtherType | 0x0800 |
 | IPv4 Source | 1.1.1.1 |
 | IPv4 Destination | 10.0.2.15 |
-| Encapsulated Protocol | ICMP |
 
-The IPv4 communication endpoints are supported by the original guided troubleshooting document.
+### Ethernet Versus IPv4 Destination
 
-The Ethernet address roles describe the expected local-link relationship for the corrected gateway path.
+During outgoing external communication:
 
-The exact Ethernet addresses recorded in individual original packets require raw capture verification.
+| Address Type | Destination |
+|---|---|
+| Ethernet Destination | Gateway MAC |
+| IPv4 Destination | 1.1.1.1 |
 
-### Conceptual Outbound Encapsulation
+The Ethernet destination identifies the local next hop.
+
+The IPv4 destination identifies the intended remote network-layer endpoint as observed in the capture.
+
+The gateway's MAC address is not the MAC address of the remote system at 1.1.1.1.
+
+### Simplified Outgoing Packet Structure
 
 ```text
 Ethernet Frame
-|
-|-- Source MAC: Server02 NAT interface
-|-- Destination MAC: Next-hop gateway
-|
-|-- IPv4 Packet
-    |
-    |-- Source IP: 10.0.2.15
-    |-- Destination IP: 1.1.1.1
-    |
-    |-- ICMP Echo Request
+  Source MAC: Server02 NAT MAC
+  Destination MAC: Gateway MAC
+
+IPv4 Packet
+  Source IP: 10.0.2.15
+  Destination IP: 1.1.1.1
+
+ICMP Message
+  Echo Request
 ```
 
-The local Ethernet destination identifies the next-hop gateway.
+This distinction demonstrates the relationship between Layer 2 frame delivery and Layer 3 destination addressing.
 
-The IPv4 destination identifies the intended external endpoint at the guest-side observation point.
-
-The gateway's hardware address is used for local delivery rather than the physical MAC address of the remote Internet destination.
+The supplied capture does not independently establish the translated external source address or every subsequent forwarding decision made outside the virtual machine.
 
 ---
 
-## 17. VirtualBox NAT Evidence Limitations
+## 13. Verified ICMP Analysis
 
-The original exercise uses VirtualBox NAT for the intended external communication path.
+The supplied successful capture contains four IPv4 ICMP packets.
 
-The documented successful route identifies:
+These packets form two Echo Request/Reply pairs.
+
+### Complete ICMP Packet Summary
+
+| Frame | Direction | Type | Code | ID | Seq |
+|---|---|---|---|---|---|
+| 3 | Server02 to Remote IP | 8 | 0 | 1893 | 1 |
+| 4 | Remote IP to Server02 | 0 | 0 | 1893 | 1 |
+| 5 | Server02 to Remote IP | 8 | 0 | 1893 | 2 |
+| 6 | Remote IP to Server02 | 0 | 0 | 1893 | 2 |
+
+### Verified IPv4 and ICMP Fields
+
+| Attribute | Value |
+|---|---|
+| IP Version | 4 |
+| IPv4 Header Length | 20 bytes |
+| IPv4 Total Length | 84 bytes |
+| IPv4 Protocol Number | 1 — ICMP |
+| Observed TTL | 64 |
+| ICMP Header Length | 8 bytes |
+| ICMP Data Length | 56 bytes |
+| Captured Ethernet Frame Length | 98 bytes |
+
+All four captured ICMP packets contain an observed TTL value of 64.
+
+### ICMP Echo Request
+
+| Attribute | Value |
+|---|---|
+| ICMP Type | 8 |
+| ICMP Code | 0 |
+| Source IPv4 | 10.0.2.15 |
+| Destination IPv4 | 1.1.1.1 |
+| Identifier | 1893 |
+| Identifier in Hexadecimal | 0x0765 |
+| Sequence Numbers | 1 and 2 |
+
+### ICMP Echo Reply
+
+| Attribute | Value |
+|---|---|
+| ICMP Type | 0 |
+| ICMP Code | 0 |
+| Source IPv4 | 1.1.1.1 |
+| Destination IPv4 | 10.0.2.15 |
+| Identifier | 1893 |
+| Identifier in Hexadecimal | 0x0765 |
+| Sequence Numbers | 1 and 2 |
+
+### Request/Reply Correlation
+
+The identifier and sequence numbers correlate the observed Echo Requests with their corresponding Echo Replies.
+
+The first request and reply use sequence number 1.
+
+The second request and reply use sequence number 2.
+
+The raw ICMP data bytes match within each corresponding request/reply pair.
+
+### TTL Interpretation
+
+TTL stands for Time to Live.
+
+IPv4 routers normally decrement TTL during packet forwarding.
+
+However, the observed TTL values in this VirtualBox NAT-side capture do not independently establish:
+
+- The original TTL selected by the external system.
+- The complete number of intermediate routers.
+- The complete external routing path.
+- Whether the external destination is directly connected.
+
+The returned TTL value of 64 must not be interpreted as proof that no intermediate routers exist.
+
+### Troubleshooting Significance
+
+The successful ICMP exchanges establish restored reachability to the tested external IPv4 destination under the documented virtualized conditions.
+
+They do not independently establish DNS, TCP, UDP, HTTPS, or other application service availability.
+
+---
+
+## 14. Verified ARP and ICMP Timing
+
+### Gateway ARP Exchange
+
+| Event | Relative Time |
+|---|---|
+| ARP Request | 0.000000 s |
+| ARP Reply | 0.000211 s |
+| Recorded Interval | 0.211 ms |
+
+### First ICMP Exchange
+
+| Event | Relative Time |
+|---|---|
+| Echo Request | 0.000216 s |
+| Echo Reply | 0.034728 s |
+| Recorded Interval | 34.512 ms |
+
+### Second ICMP Exchange
+
+| Event | Relative Time |
+|---|---|
+| Echo Request | 1.007201 s |
+| Echo Reply | 1.051651 s |
+| Recorded Interval | 44.450 ms |
+
+### Timing Interpretation
+
+The initial ICMP Echo Request appeared five microseconds after the gateway ARP reply in the supplied capture.
+
+This sequence illustrates the dependency between successful next-hop resolution and subsequent IPv4 packet delivery.
+
+The recorded ICMP request/reply intervals describe the observed communication within the supplied capture.
+
+They do not independently establish:
+
+- Exact external system processing time.
+- Physical network propagation delay.
+- Long-term Internet latency.
+- Production network performance.
+- The complete external routing path.
+- The total duration of the original troubleshooting activity.
+
+The timing measurements are specific to the captured virtualized lab communication.
+
+---
+
+## 15. Ethernet Frame Length Analysis
+
+### Failure Capture Frame Lengths
+
+| Frame | Protocol | Length |
+|---|---|---|
+| 1 | ARP Request | 42 bytes |
+| 2 | ARP Request | 42 bytes |
+| 3 | ARP Request | 42 bytes |
+
+### Success Capture Frame Lengths
+
+| Frame | Protocol | Length |
+|---|---|---|
+| 1 | ARP Request | 42 bytes |
+| 2 | ARP Reply | 64 bytes |
+| 3 | ICMP Echo Request | 98 bytes |
+| 4 | ICMP Echo Reply | 98 bytes |
+| 5 | ICMP Echo Request | 98 bytes |
+| 6 | ICMP Echo Reply | 98 bytes |
+
+### ARP Frame Structure
+
+The unpadded Ethernet/ARP structure contains:
+
+| Component | Length |
+|---|---|
+| Ethernet Header | 14 bytes |
+| ARP Message | 28 bytes |
+| Total | 42 bytes |
+
+The gateway ARP reply is recorded as 64 bytes.
+
+Direct inspection confirms that this record contains the 42-byte Ethernet/ARP structure followed by 22 zero-valued bytes.
+
+The exact physical transmission details and presence or absence of a Frame Check Sequence cannot be established solely from this recorded length.
+
+### ICMP Frame Structure
+
+Each captured ICMP frame contains:
+
+| Component | Length |
+|---|---|
+| Ethernet Header | 14 bytes |
+| IPv4 Header | 20 bytes |
+| ICMP Header | 8 bytes |
+| ICMP Data | 56 bytes |
+| Total | 98 bytes |
+
+### Frame Length Limitations
+
+Captured frame lengths should not automatically be treated as complete physical Ethernet transmission sizes.
+
+Capture mechanisms may omit or include different padding and frame-related information.
+
+The supplied records establish the bytes present in the captured virtualized Ethernet frames.
+
+---
+
+## 16. PCAP File Size Reconciliation
+
+Both supplied files use the classic PCAP format.
+
+Classic PCAP contains a global file header followed by individual packet record headers and captured frame data.
+
+### Failure Capture
+
+| Component | Length |
+|---|---|
+| Global PCAP Header | 24 bytes |
+| Three Packet Record Headers | 48 bytes |
+| Three Captured ARP Frames | 126 bytes |
+| Total File Size | 198 bytes |
+
+Calculation:
 
 ```text
-1.1.1.1 via 10.0.2.2 dev enp0s3 src 10.0.2.15
+24 + (3 x 16) + (3 x 42)
+= 198 bytes
 ```
 
-The original guided troubleshooting document establishes successful guest-side connectivity through this path.
+### Success Capture
 
-### Evidence Scope
-
-| Parameter | Verification Status |
+| Component | Length |
 |---|---|
-| Guest-Side Source IPv4 Address | 10.0.2.15 |
-| Selected Gateway | 10.0.2.2 |
-| Selected Interface | enp0s3 |
-| External Test Destination | 1.1.1.1 |
-| Successful Guest-Side ICMP Communication | Documented |
-| Host Workstation External IPv4 Address | Not established |
-| Translated External Source IPv4 Address | Not established |
-| Complete NAT Translation State | Not established |
-| Complete External Forwarding Path | Not established |
-| Remote Destination Physical MAC Address | Not established |
-| Number of Intermediate Router Hops | Not established |
-| Exact VirtualBox ICMP Handling Mechanism | Not established |
+| Global PCAP Header | 24 bytes |
+| Six Packet Record Headers | 96 bytes |
+| Captured Frame Data | 498 bytes |
+| Total File Size | 618 bytes |
 
-A guest-side capture does not independently establish the complete communication process beyond the virtual network boundary.
+Captured frame data calculation:
 
-The original exercise does not establish the precise external ICMP forwarding, proxying, or translation mechanism used by VirtualBox.
+```text
+42 + 64 + (4 x 98)
+= 498 bytes
+```
 
-No host-side capture or external routing-path inspection is attributed to the original exercise without supporting evidence.
+Complete file size calculation:
+
+```text
+24 + (6 x 16) + 498
+= 618 bytes
+```
+
+Both calculated file sizes match the actual supplied files.
+
+All nine packet records contain matching captured and original frame lengths.
+
+Both original packet captures were preserved without modification.
 
 ---
 
-## 18. Packet Timing and Historical Measurements
+## 17. Failed Versus Successful Communication
 
-Packet timestamps can support measurements of observed communication intervals.
+### Complete Comparison
 
-### Common Timing Measurements
-
-| Measurement | Purpose |
-|---|---|
-| ARP Retry Interval | Measure time between observed ARP requests |
-| Gateway ARP Response Interval | Measure time between a gateway request and corresponding reply |
-| ARP-to-ICMP Interval | Measure time between successful resolution and subsequent ICMP traffic |
-| ICMP Response Interval | Measure time between an Echo Request and corresponding Echo Reply |
-| Capture Duration | Measure time between the first and last captured packets |
-
-These measurements depend on capture location, timestamp resolution, packet correlation, and capture boundaries.
-
-### Historical Supplementary Measurements
-
-The original repository Markdown included detailed measurements concerning:
-
-- Failure capture duration.
-- Successful capture duration.
-- Individual ARP retry intervals.
-- Gateway ARP response time.
-- ARP-to-ICMP transition timing.
-- Individual ICMP response intervals.
-- Mean observed ICMP response interval.
-- Directional packet counts.
-- Ethernet frame lengths.
-- IPv4 and ICMP message lengths.
-- ICMP identifiers and sequence numbers.
-- ICMP payload comparisons.
-
-These measurements require original PCAP verification.
-
-The historical numerical relationships were internally consistent during the documentation audit.
-
-However, arithmetic consistency does not independently establish that the underlying measurements match the original packet captures.
-
-### Timing Interpretation Limitations
-
-Capture-observed ICMP response intervals should not automatically be treated as:
-
-- Complete ping command statistics.
-- Universal network latency benchmarks.
-- Isolated gateway processing time.
-- Isolated external server processing time.
-- Complete incident repair duration.
-
-The duration of a packet capture does not independently establish the duration of the troubleshooting incident.
-
-The original historical supplementary packet analysis remains preserved in the supplied repository ZIP for subsequent verification.
-
----
-
-## 19. Failure and Success Comparison
-
-| Characteristic | Failure Condition | Successful Condition |
+| Attribute | Failure | Success |
 |---|---|---|
-| Affected Device | Server02 | Server02 |
-| External Destination | 1.1.1.1 | 1.1.1.1 |
-| Local Connectivity | Operational | Not the affected path |
-| Network Interfaces | Operational | Correct external path operational |
-| Selected Outgoing Interface | enp0s8 | enp0s3 |
-| Selected Source IPv4 Address | 192.168.50.20 | 10.0.2.15 |
-| Next-Hop Gateway | Not specified | 10.0.2.2 |
-| Destination Treatment | Directly reachable | Reachable through gateway |
+| Remote Destination | 1.1.1.1 | 1.1.1.1 |
+| Source IPv4 | 192.168.50.20 | 10.0.2.15 |
+| Outgoing Interface | enp0s8 | enp0s3 |
+| Selected Next Hop | Direct destination | 10.0.2.2 |
 | ARP Target | 1.1.1.1 | 10.0.2.2 |
-| ARP Resolution | Unsuccessful | Successful |
-| Documented Failure ARP Requests | 3 | Not applicable |
-| Ping Test Count | 3 | 2 |
-| Ping Packet Loss | 100% | 0% |
-| External Connectivity Test | Failed | Successful |
-| Route Selection | Incorrect | Corrected |
+| ARP Requests | 3 | 1 |
+| ARP Replies | 0 | 1 |
+| ICMP Echo Requests | 0 | 2 |
+| ICMP Echo Replies | 0 | 2 |
+| Total Packet Records | 3 | 6 |
+| Capture Duration | 2.044958 s | 1.051651 s |
+| Neighbor Resolution | Failed | Successful |
+| Tested External Connectivity | Failed | Restored |
 
-The comparison demonstrates that operational interfaces and successful local communication do not guarantee appropriate route selection for an external destination.
+### Evidence Correlation
 
-Removing the incorrect host route restored the intended next-hop gateway path and successful communication with the tested external destination.
+| Evidence | What It Establishes |
+|---|---|
+| Failed External Ping | External destination reachability failure |
+| Successful Local Ping | Continued local connectivity |
+| Original ip route get | Incorrect route selection |
+| Failure PCAP | Unanswered ARP requests for remote IP |
+| Incorrect /32 Route | Documented underlying routing problem |
+| ip route del | Documented corrective action |
+| Corrected ip route get | Restored gateway path |
+| Successful Gateway ARP | Restored next-hop resolution |
+| Successful ICMP Exchanges | Restored tested external reachability |
 
-Exact capture inventories, frame lengths, and packet timing comparisons require original PCAP verification.
+The combined host-level and packet-level evidence establishes the troubleshooting and resolution sequence.
+
+### Main Diagnostic Distinction
+
+The network interfaces remained operational.
+
+The incorrect route selected the wrong interface and next-hop behavior.
+
+Correcting the route restored the intended gateway resolution and subsequent external communication.
 
 ---
 
-## 20. Wireshark Display Filters
+## 18. IPv4 Routing Technical Analysis
 
-The following twenty filters provide supplementary references for analyzing ARP, ICMP, and destination-specific routing behavior.
+### Routing Table
 
-### All ARP Traffic
+A routing table contains information used to determine how packets should be delivered toward destination networks or hosts.
+
+A route can identify:
+
+- A destination network or host.
+- A destination prefix length.
+- An outgoing interface.
+- A next-hop gateway.
+- Additional route attributes.
+
+### Destination-Specific Route
+
+A destination-specific route applies to a particular destination network or host.
+
+The incorrect route in this ticket targeted:
+
+```text
+1.1.1.1/32
+```
+
+### Host Route
+
+An IPv4 /32 prefix identifies one specific IPv4 address.
+
+A route using that prefix is commonly called a host route.
+
+### Default Route
+
+An IPv4 default route uses the following destination prefix:
+
+```text
+0.0.0.0/0
+```
+
+It provides a matching route for destinations without a more specific applicable route.
+
+A default route commonly identifies a gateway used to reach external destinations.
+
+### Longest Prefix Matching
+
+Within the applicable routing table, the most specific matching destination prefix normally takes precedence.
+
+For the destination 1.1.1.1:
+
+| Example Prefix | Match |
+|---|---|
+| 0.0.0.0/0 | Yes |
+| 192.168.50.0/24 | No |
+| 1.1.1.1/32 | Yes — most specific |
+
+The matching /32 host route takes precedence over the /0 default route in ordinary longest-prefix route selection.
+
+This explains why the incorrect route affected the particular external destination.
+
+The examples are supplementary technical explanations rather than a complete historical routing-table reconstruction.
+
+### Route Metrics
+
+Route metrics can help select among otherwise comparable routes.
+
+A lower metric on a less specific route does not ordinarily override a more specific matching prefix within the same routing table.
+
+Linux policy routing and multiple routing tables can introduce additional route-selection considerations.
+
+No policy-routing problem was established in this ticket.
+
+### On-Link Destination
+
+An on-link destination is treated as directly reachable through the selected local network interface.
+
+A gateway is not required for the selected route.
+
+When Ethernet neighbor resolution is required, the host attempts to resolve the destination IPv4 address directly.
+
+The incorrect host route caused Linux to treat 1.1.1.1 in this manner.
+
+### Gateway-Based Route
+
+A gateway-based route identifies a next-hop router through which the destination can be reached.
+
+For ordinary IPv4 Ethernet delivery, the host resolves the gateway's MAC address rather than the remote destination's MAC address.
+
+The corrected route selected gateway 10.0.2.2 through enp0s3.
+
+---
+
+## 19. ARP and Next-Hop Resolution Analysis
+
+### Address Resolution Protocol
+
+ARP stands for Address Resolution Protocol.
+
+It resolves IPv4 protocol addresses to hardware addresses on applicable local networks.
+
+### Same-Subnet Communication
+
+When a destination is directly reachable on the local Ethernet network, the host ordinarily resolves the destination host's MAC address.
+
+For example:
+
+```text
+Server02: 192.168.50.20
+Server01: 192.168.50.10
+```
+
+Under the documented private subnet configuration, Server02 can communicate directly with Server01.
+
+### Remote Destination Communication
+
+When a destination must be reached through a gateway, the host ordinarily resolves the selected next-hop gateway's MAC address.
+
+For this ticket:
+
+```text
+Source IPv4: 10.0.2.15
+Gateway IPv4: 10.0.2.2
+Remote IPv4: 1.1.1.1
+```
+
+The local Ethernet frame is addressed to the gateway.
+
+The IPv4 packet retains the intended remote destination.
+
+### Incorrect ARP Behavior
+
+The incorrect route produced:
+
+```text
+Who has 1.1.1.1?
+Tell 192.168.50.20
+```
+
+This indicated that Server02 was attempting to resolve the remote destination directly through the private network.
+
+### Correct ARP Behavior
+
+The corrected route produced:
+
+```text
+Who has 10.0.2.2?
+Tell 10.0.2.15
+```
+
+This demonstrated that Server02 was resolving the intended local next-hop gateway.
+
+### ARP Operation Codes
+
+| Operation | Value |
+|---|---|
+| Request | 1 |
+| Reply | 2 |
+
+### Ethernet Protocol Identifiers
+
+| EtherType | Protocol |
+|---|---|
+| 0x0806 | ARP |
+| 0x0800 | IPv4 |
+
+ARP messages in these captures are carried directly within Ethernet frames.
+
+They are not encapsulated inside IPv4 packets.
+
+### Diagnostic Significance
+
+An ARP request for an unexpected remote IPv4 address can provide strong evidence of an incorrect on-link routing decision.
+
+However, ARP observations should be correlated with the actual host configuration.
+
+Other network designs, including proxy ARP, can affect expected neighbor-resolution behavior.
+
+The documented route inspection established the specific cause in this controlled homelab.
+
+---
+
+## 20. VirtualBox NAT Technical Analysis
+
+### Network Address Translation
+
+NAT stands for Network Address Translation.
+
+NAT allows network address information to be translated between different network environments.
+
+VirtualBox NAT provides virtual machines with a path toward external network destinations through its virtual networking implementation.
+
+### Documented NAT-Side Configuration
+
+| Parameter | Value |
+|---|---|
+| Server02 NAT Interface | enp0s3 |
+| Server02 NAT IPv4 | 10.0.2.15/24 |
+| VirtualBox NAT Gateway | 10.0.2.2 |
+| Gateway MAC | 52:54:00:12:35:00 |
+| External Test Destination | 1.1.1.1 |
+
+### Private Network Versus NAT Network
+
+| Attribute | Private Network | NAT Network |
+|---|---|---|
+| Interface | enp0s8 | enp0s3 |
+| Server02 IPv4 | 192.168.50.20 | 10.0.2.15 |
+| Network Purpose | Internal lab communication | External connectivity |
+| Intended Local Destination | Server01 | VirtualBox NAT gateway |
+
+The incorrect route selected the private network interface for the external destination.
+
+The corrected route selected the NAT-side interface and gateway.
+
+### Capture Visibility
+
+The successful capture contains guest-side traffic between Server02 and its local virtual gateway.
+
+The supplied capture establishes:
+
+- Server02's guest-side IPv4 address.
+- Server02's NAT-side MAC address.
+- The virtual gateway's IPv4 and MAC addresses.
+- Successful gateway ARP resolution.
+- ICMP requests addressed to 1.1.1.1.
+- ICMP replies with source IPv4 address 1.1.1.1.
+
+The supplied capture does not independently establish:
+
+- The translated external source IPv4 address.
+- The complete NAT translation state.
+- The host computer's external network configuration.
+- Every intermediate external routing hop.
+- The complete external network topology.
+
+These limitations preserve the distinction between guest-side packet observations and the broader virtualized networking implementation.
+
+---
+
+## 21. ICMP and OSI Layer Analysis
+
+### Internet Control Message Protocol
+
+ICMP stands for Internet Control Message Protocol.
+
+It supports IP-layer diagnostic and control messaging.
+
+The ping utility commonly uses ICMP Echo Requests and Echo Replies to test IPv4 reachability.
+
+### Common ICMPv4 Message Types
+
+| Type | Meaning |
+|---|---|
+| 0 | Echo Reply |
+| 3 | Destination Unreachable |
+| 8 | Echo Request |
+| 11 | Time Exceeded |
+
+The supplied successful capture contains ICMP types 8 and 0.
+
+The supplied failure capture contains no ICMP packets.
+
+### Relevant OSI Layers
+
+| Layer | Relevance |
+|---|---|
+| Layer 1 — Physical | Underlying interface and connectivity availability |
+| Layer 2 — Data Link | Ethernet frames and MAC addressing |
+| Layer 3 — Network | IPv4 addressing, routing, and ICMP |
+| Layer 4 — Transport | TCP and UDP; not tested by captured ICMP |
+| Layer 7 — Application | Application services; not independently verified |
+
+ARP supports the relationship between Layer 3 IPv4 addressing and Layer 2 hardware addressing.
+
+It is carried directly within Ethernet frames in the documented environment.
+
+### Layer 2 Versus Layer 3 Fault Isolation
+
+The underlying problem in this ticket involved Layer 3 route selection.
+
+The incorrect routing decision produced a Layer 2 neighbor-resolution symptom.
+
+Server02 attempted to resolve an inappropriate destination MAC address because the selected route treated the remote IPv4 address as directly reachable.
+
+Correcting the Layer 3 routing decision restored the intended Layer 2 next-hop resolution.
+
+Successful Layer 3 ICMP communication followed.
+
+---
+
+## 22. Wireshark Display Filters
+
+The following filters provide reusable diagnostic references for examining the supplied captures.
+
+Unless explicitly documented in the original source materials, these are supplementary filters rather than filters confirmed to have been executed during the original ticket.
+
+### Display ARP Traffic
 
 ```wireshark
 arp
 ```
 
-Displays traffic decoded as ARP.
+| Capture | Expected Packets |
+|---|---|
+| Failure | 3 |
+| Success | 2 |
 
-### ARP Requests
+---
 
-```wireshark
-arp.opcode == 1
-```
-
-Displays ARP request messages.
-
-### ARP Replies
-
-```wireshark
-arp.opcode == 2
-```
-
-Displays ARP reply messages.
-
-### Incorrect Direct ARP Requests
-
-```wireshark
-arp.opcode == 1 && arp.dst.proto_ipv4 == 1.1.1.1
-```
-
-Displays ARP requests targeting the external IPv4 destination directly.
-
-### Correct Gateway ARP Requests
-
-```wireshark
-arp.opcode == 1 && arp.dst.proto_ipv4 == 10.0.2.2
-```
-
-Displays ARP requests targeting the intended next-hop gateway.
-
-### Gateway ARP Replies
-
-```wireshark
-arp.opcode == 2 && arp.src.proto_ipv4 == 10.0.2.2
-```
-
-Displays ARP replies containing the gateway's IPv4 address as the sender protocol address.
-
-### Broadcast ARP Requests
-
-```wireshark
-arp.opcode == 1 && eth.dst == ff:ff:ff:ff:ff:ff
-```
-
-Displays ARP requests using the Ethernet broadcast destination.
-
-### ARP Traffic Originating from the Private IPv4 Address
-
-```wireshark
-arp.src.proto_ipv4 == 192.168.50.20
-```
-
-Displays ARP messages containing Server02's private IPv4 address as the sender protocol address.
-
-### ARP Traffic Originating from the NAT IPv4 Address
-
-```wireshark
-arp.src.proto_ipv4 == 10.0.2.15
-```
-
-Displays ARP messages containing Server02's NAT IPv4 address as the sender protocol address.
-
-### ARP Traffic Associated with the Gateway
-
-```wireshark
-arp.src.proto_ipv4 == 10.0.2.2 || arp.dst.proto_ipv4 == 10.0.2.2
-```
-
-Displays ARP messages involving the gateway's IPv4 address.
-
-### All ICMP Traffic
+### Display ICMP Traffic
 
 ```wireshark
 icmp
 ```
 
-Displays traffic decoded as IPv4 ICMP.
+| Capture | Expected Packets |
+|---|---|
+| Failure | 0 |
+| Success | 4 |
 
-### ICMP Traffic Associated with the External Destination
+---
 
-```wireshark
-icmp && ip.addr == 1.1.1.1
-```
-
-Displays ICMP traffic involving the external test destination.
-
-### Outbound ICMP Echo Requests
-
-```wireshark
-icmp.type == 8 && ip.src == 10.0.2.15 && ip.dst == 1.1.1.1
-```
-
-Displays Echo Requests originating from Server02's NAT IPv4 address and targeting the external destination.
-
-### Inbound ICMP Echo Replies
-
-```wireshark
-icmp.type == 0 && ip.src == 1.1.1.1 && ip.dst == 10.0.2.15
-```
-
-Displays Echo Replies originating from the external destination and returning to Server02's NAT IPv4 address.
-
-### IPv4 Traffic Originating from the NAT Address
-
-```wireshark
-ip.src == 10.0.2.15 && ip.dst == 1.1.1.1
-```
-
-Displays IPv4 traffic originating from Server02's NAT address and targeting the external destination.
-
-### IPv4 Traffic Returning to the NAT Address
-
-```wireshark
-ip.src == 1.1.1.1 && ip.dst == 10.0.2.15
-```
-
-Displays IPv4 traffic returning from the external destination to Server02's NAT address.
-
-### Standard ICMP Echo Requests
-
-```wireshark
-icmp.type == 8 && icmp.code == 0
-```
-
-Displays conventional ICMP Echo Request messages.
-
-### Standard ICMP Echo Replies
-
-```wireshark
-icmp.type == 0 && icmp.code == 0
-```
-
-Displays conventional ICMP Echo Reply messages.
-
-### ICMP Destination Unreachable Messages
-
-```wireshark
-icmp.type == 3
-```
-
-Displays decoded IPv4 ICMP Destination Unreachable messages.
-
-This is a supplementary diagnostic reference.
-
-Its inclusion does not establish that an ICMP Destination Unreachable packet was present in the original failure capture.
-
-### Combined ARP and ICMP Traffic
+### Display ARP and ICMP Traffic
 
 ```wireshark
 arp || icmp
 ```
 
-Displays ARP and ICMP communication.
-
-### Filter Interpretation
-
-ARP protocol address fields should be used when filtering ARP messages by sender or target IPv4 addresses.
-
-The ip.addr field applies to IP packet dissection and does not directly substitute for ARP protocol address fields.
-
-Exact MAC address, ICMP identifier, and sequence-number filters should be constructed using values established from the actual capture being analyzed.
-
-The original repository Markdown included filters containing historical interface MAC addresses, gateway MAC addresses, ICMP identifiers, and sequence numbers.
-
-These capture-specific values require original packet verification.
-
-The twenty filters above are supplementary analysis references.
-
-The original guided troubleshooting document does not explicitly identify the execution of particular Wireshark display filters.
-
-Their inclusion does not imply that all twenty filters were executed during the original exercise.
+| Capture | Expected Packets |
+|---|---|
+| Failure | 3 |
+| Success | 6 |
 
 ---
 
-## 21. Supplementary Linux Diagnostic Commands
+### Display ARP Requests
 
-The following eighteen commands provide additional diagnostic options for similar destination-specific routing incidents.
-
-### Verify IP Configuration
-
-```bash
-ip -br addr show
+```wireshark
+arp.opcode == 1
 ```
 
-Displays a concise summary of network interfaces and associated IP addresses.
+| Capture | Expected Packets |
+|---|---|
+| Failure | 3 |
+| Success | 1 |
 
 ---
 
-### Inspect Private Interface Configuration
+### Display ARP Replies
 
-```bash
-ip addr show enp0s8
+```wireshark
+arp.opcode == 2
 ```
 
-Displays addressing information associated with the private network interface.
+| Capture | Expected Packets |
+|---|---|
+| Failure | 0 |
+| Success | 1 |
 
 ---
 
-### Inspect NAT Interface Configuration
+### Display ARP Requests for the Remote Destination
 
-```bash
-ip addr show enp0s3
+```wireshark
+arp.opcode == 1 &&
+arp.dst.proto_ipv4 == 1.1.1.1
 ```
 
-Displays addressing information associated with the NAT network interface.
+| Capture | Expected Packets |
+|---|---|
+| Failure | 3 |
+| Success | 0 |
+
+This filter isolates the incorrect ARP target observed during the failure.
 
 ---
 
-### Inspect Interface State
+### Display ARP Requests for the Gateway
+
+```wireshark
+arp.opcode == 1 &&
+arp.dst.proto_ipv4 == 10.0.2.2
+```
+
+| Capture | Expected Packets |
+|---|---|
+| Failure | 0 |
+| Success | 1 |
+
+This filter isolates the successful gateway resolution request.
+
+---
+
+### Display Gateway ARP Replies
+
+```wireshark
+arp.opcode == 2 &&
+arp.src.proto_ipv4 == 10.0.2.2
+```
+
+| Capture | Expected Packets |
+|---|---|
+| Failure | 0 |
+| Success | 1 |
+
+---
+
+### Display ICMP Echo Requests
+
+```wireshark
+icmp.type == 8
+```
+
+| Capture | Expected Packets |
+|---|---|
+| Failure | 0 |
+| Success | 2 |
+
+---
+
+### Display ICMP Echo Replies
+
+```wireshark
+icmp.type == 0
+```
+
+| Capture | Expected Packets |
+|---|---|
+| Failure | 0 |
+| Success | 2 |
+
+---
+
+### Display ICMP Destination Unreachable Messages
+
+```wireshark
+icmp.type == 3
+```
+
+| Capture | Expected Packets |
+|---|---|
+| Failure | 0 |
+| Success | 0 |
+
+This reinforces the distinction between the Linux terminal diagnostic and the packets present in the supplied captures.
+
+---
+
+### Display IPv4 Communication With the Remote Destination
+
+```wireshark
+ip.addr == 1.1.1.1
+```
+
+| Capture | Expected Packets |
+|---|---|
+| Failure | 0 |
+| Success | 4 |
+
+The ip.addr field applies to IP packets.
+
+It does not match ordinary Ethernet ARP frames simply because their ARP protocol address fields contain the specified IPv4 address.
+
+---
+
+### Display Outgoing ICMP Traffic Through the Gateway
+
+```wireshark
+icmp &&
+eth.dst == 52:54:00:12:35:00 &&
+ip.dst == 1.1.1.1
+```
+
+| Capture | Expected Packets |
+|---|---|
+| Failure | 0 |
+| Success | 2 |
+
+This filter demonstrates the distinction between the Ethernet next-hop destination and the remote IPv4 destination.
+
+---
+
+### Display Incoming ICMP Traffic Through the Gateway
+
+```wireshark
+icmp &&
+eth.src == 52:54:00:12:35:00 &&
+ip.src == 1.1.1.1
+```
+
+| Capture | Expected Packets |
+|---|---|
+| Failure | 0 |
+| Success | 2 |
+
+### Display Filter Scope
+
+The expected packet counts are derived from directly verified raw packet fields.
+
+The supplementary filters were not independently rerun in Wireshark during subsequent portfolio verification.
+
+---
+
+## 23. Supplementary Linux Diagnostic Commands
+
+The following commands provide reusable references for similar routing failures.
+
+They are not claims that every command was executed during the original guided ticket.
+
+### Verify IPv4 Configuration
+
+```bash
+ip -4 addr show
+```
+
+Inspect configured IPv4 addresses and subnet prefixes.
+
+### Inspect the Private Interface
+
+```bash
+ip addr show dev enp0s8
+```
+
+Inspect the private network interface configuration.
+
+### Inspect the NAT Interface
+
+```bash
+ip addr show dev enp0s3
+```
+
+Inspect the NAT-side network interface configuration.
+
+### Verify Interface States
 
 ```bash
 ip link show
 ```
 
-Displays interface attributes and available administrative and operational link-state indicators.
+Inspect interface administrative and reported operational states.
 
----
+### Display the IPv4 Routing Table
+
+```bash
+ip -4 route show
+```
+
+Inspect connected networks, host routes, default routes, and associated interfaces.
+
+### Display Default Routes
+
+```bash
+ip route show default
+```
+
+Inspect configured IPv4 default routes.
+
+### Inspect the Selected Route
+
+```bash
+ip route get 1.1.1.1
+```
+
+Identify the selected route, outgoing interface, next-hop gateway when applicable, and source IPv4 address.
+
+This command was explicitly documented in the original guided investigation.
+
+### Compare Local Route Selection
+
+```bash
+ip route get 192.168.50.10
+```
+
+Determine the selected path toward Server01.
+
+### Inspect the Destination-Specific Route
+
+```bash
+ip route show exact 1.1.1.1/32
+```
+
+Inspect an exact matching host route when present.
+
+### Test External Connectivity
+
+```bash
+ping -c 3 1.1.1.1
+```
+
+This command was explicitly documented during the original failure investigation.
 
 ### Test Local Connectivity
 
@@ -1338,595 +1837,1338 @@ Displays interface attributes and available administrative and operational link-
 ping -c 2 192.168.50.10
 ```
 
-Tests connectivity from Server02 to Server01.
+Test connectivity with Server01.
 
-The original guided documentation establishes successful local communication but does not specify this exact local ping packet-count option.
+This is a supplementary command corresponding to the documented local connectivity test.
 
----
-
-### Test External IPv4 Connectivity
+### Test Gateway Connectivity
 
 ```bash
-ping -c 3 1.1.1.1
+ping -c 2 10.0.2.2
 ```
 
-Tests reachability of the external IPv4 destination.
+Test ICMP reachability to the intended gateway when supported.
 
-This exact command is explicitly documented during the original failure investigation.
+This test was not independently established as part of the original guided ticket.
 
----
-
-### Inspect IPv4 Routes
+### Inspect Neighbor Entries
 
 ```bash
-ip -4 route show
+ip neigh show
 ```
 
-Displays IPv4 routing entries from the applicable default route-listing context.
+Inspect local neighbor mappings and reachability states.
 
-Additional routing tables may require separate inspection.
-
----
-
-### Inspect the Destination-Specific Route
-
-```bash
-ip -4 route show exact 1.1.1.1/32
-```
-
-Displays matching route entries for the specified exact destination prefix in the selected route-listing context.
-
-This command may assist with identifying an incorrect host route.
-
----
-
-### Inspect the Selected External Route
-
-```bash
-ip route get 1.1.1.1
-```
-
-Displays the selected route toward the external destination.
-
-This exact command is explicitly documented before and after the original corrective action.
-
----
-
-### Inspect the Selected Local Route
-
-```bash
-ip route get 192.168.50.10
-```
-
-Displays the selected route toward Server01.
-
-This command can help compare local and external route selection.
-
----
-
-### Inspect Default Routes
-
-```bash
-ip -4 route show default
-```
-
-Displays matching IPv4 default route entries in the selected route-listing context.
-
----
-
-### Inspect Routing Policy Rules
-
-```bash
-ip rule show
-```
-
-Displays IPv4 routing policy rules.
-
-These rules may influence which routing table is consulted for a particular communication flow.
-
----
-
-### Inspect the NAT Gateway Neighbor Entry
+### Inspect the Gateway Neighbor Entry
 
 ```bash
 ip neigh show 10.0.2.2 dev enp0s3
 ```
 
-Displays neighbor information associated with the intended NAT gateway on enp0s3.
+Inspect the gateway mapping on the intended external interface.
 
----
-
-### Inspect the Private Interface Neighbor Table
+### Inspect Private Interface Neighbors
 
 ```bash
 ip neigh show dev enp0s8
 ```
 
-Displays neighbor entries associated with the private interface.
+Inspect neighbor information associated with the private network.
 
-This command may help investigate unsuccessful address resolution for an incorrectly selected destination.
-
----
-
-### Capture Traffic on the Private Interface
+### Capture Traffic on the Incorrect Interface
 
 ```bash
-sudo tcpdump -i enp0s8 -nn -e 'arp or icmp'
+sudo tcpdump -nni enp0s8 'arp or icmp'
 ```
 
-Captures ARP and ICMP traffic on the private network interface.
+Observe ARP and ICMP traffic on the private interface.
 
-This command may help identify incorrect direct ARP requests for an external destination.
-
----
-
-### Capture Traffic on the NAT Interface
+### Capture Traffic on the Correct Interface
 
 ```bash
-sudo tcpdump -i enp0s3 -nn -e 'arp or icmp'
+sudo tcpdump -nni enp0s3 'arp or icmp'
 ```
 
-Captures ARP and ICMP traffic on the NAT interface.
+Observe ARP and ICMP traffic on the NAT interface.
 
-This command may help verify correct gateway resolution and subsequent external ICMP communication.
+### Save Failure Traffic
+
+```bash
+sudo tcpdump -nni enp0s8 \
+  -w ~/routing-path-failure.pcap \
+  'arp or icmp'
+```
+
+Save relevant private-interface traffic for packet analysis.
+
+### Save Recovery Traffic
+
+```bash
+sudo tcpdump -nni enp0s3 \
+  -w ~/routing-path-success.pcap \
+  'arp or icmp'
+```
+
+Save relevant NAT-interface traffic for packet analysis.
+
+These tcpdump commands and filenames are supplementary examples rather than exact reconstructed historical capture commands.
 
 ### tcpdump Command Breakdown
 
 | Component | Purpose |
 |---|---|
-| `sudo` | Execute with elevated privileges |
-| `tcpdump` | Capture and inspect network traffic |
-| `-i` | Select the capture interface |
-| `-nn` | Disable applicable address and service-name resolution |
-| `-e` | Include link-layer header information in displayed output |
-| `'arp or icmp'` | Capture traffic matching the ARP or ICMP filter |
+| sudo | Execute with authorized elevated privileges |
+| tcpdump | Capture network packets |
+| -nn | Disable address and protocol/port name resolution |
+| -i | Select the capture interface |
+| -w | Write captured packets to a file |
+| arp or icmp | Limit capture to ARP or ICMP traffic |
 
-The original guided troubleshooting document establishes tcpdump usage but does not specify these exact complete capture commands.
-
----
-
-### Monitor Active Route Changes
-
-```bash
-ip monitor route
-```
-
-Monitors route-related events reported by the Linux networking subsystem.
-
-This command may assist with investigating unexpected route additions, removals, or changes during a controlled reproduction.
-
----
-
-### Inspect Persistent Netplan Configuration
-
-```bash
-sudo netplan get
-```
-
-Displays the merged Netplan configuration.
-
-This command may assist with investigating persistent network configuration when an incorrect route returns after a reboot or configuration reload.
-
-It does not independently identify every possible source of a persistent or dynamically installed route.
-
-Additional configuration sources and network-management mechanisms may require separate investigation.
-
-### Evidence Attribution
-
-The original guided troubleshooting document explicitly records the following commands from this supplementary diagnostic section:
-
-```bash
-ping -c 3 1.1.1.1
-```
-
-```bash
-ip route get 1.1.1.1
-```
-
-The remaining sixteen complete command forms are supplementary references unless separately established by the original documentation.
-
-The original corrective command and successful post-resolution ping command are documented separately in their corresponding sections.
-
----
-
-## 22. Configuration Persistence
-
-The documented corrective command removed an incorrect route from the active Linux routing configuration.
+### Remove the Incorrect Host Route
 
 ```bash
 sudo ip route del 1.1.1.1/32 dev enp0s8
 ```
 
-This command does not independently establish that the source of the incorrect route was removed from persistent configuration.
+This was the explicitly documented corrective command.
 
-### Possible Persistent or Dynamic Route Sources
+Route removal should be performed only after confirming the route is incorrect and the change is authorized.
 
-In other Linux environments, routes may originate from:
+### Verify the Corrected Route
 
-- Netplan configuration.
-- NetworkManager configuration.
-- systemd-networkd configuration.
-- DHCP-provided routing information.
-- Startup scripts.
-- Network automation.
-- Other administrative configuration mechanisms.
+```bash
+ip route get 1.1.1.1
+```
 
-These are supplementary troubleshooting considerations.
+Confirm that Linux selects the intended gateway and interface.
 
-The original guided troubleshooting document does not establish which mechanism initially created the incorrect route.
+This command was explicitly documented following the repair.
 
-It also does not establish that persistent configuration was modified or that the repaired state was independently tested across a reboot.
+### Repeat the External Connectivity Test
 
-The documented successful outcome applies to the original lab session.
+```bash
+ping -c 2 1.1.1.1
+```
 
----
+Verify restored external ICMP communication.
 
-## 23. Post-Resolution Verification Summary
+This command was explicitly documented following the repair.
 
-| Verification Item | Documented Result |
-|---|---|
-| Original External Connectivity Failure | Documented |
-| Local Connectivity to Server01 | Operational |
-| Both Network Interfaces | Operational |
-| Initial External Ping Count | 3 |
-| Original Ping Packet Loss | 100% |
-| Destination Host Unreachable | Documented |
-| Incorrect Selected Interface | enp0s8 |
-| Incorrect Selected Source IPv4 | 192.168.50.20 |
-| Unanswered Broadcast ARP Requests | 3 |
-| Incorrect Destination-Specific Route | Identified |
-| Incorrect Route Prefix | /32 |
-| Corrective Route Removal | Completed |
-| Restored Outgoing Interface | enp0s3 |
-| Restored Next-Hop Gateway | 10.0.2.2 |
-| Restored Selected Source IPv4 | 10.0.2.15 |
-| Gateway ARP Resolution | Successful |
-| ICMP Echo Request/Reply Communication | Successful |
-| Post-Resolution Ping Count | 2 |
-| Post-Resolution Packet Loss | 0% |
-| Tested External Connectivity | Restored |
-| Exact Successful Capture Inventory | Raw verification pending |
-| Exact Captured Ethernet Addresses | Raw verification pending |
-| Exact Ethernet Frame Lengths | Raw verification pending |
-| Historical Trailing-Byte Contents | Raw verification pending |
-| Exact ICMP Identifiers and Sequences | Raw verification pending |
-| Exact Packet Timing Measurements | Raw verification pending |
-| Complete External NAT Translation State | Not established |
-| Persistent Configuration Across Reboots | Not established |
+### Inspect Routing Policy
 
-The combined host-level diagnostics and documented packet observations establish that the incorrect destination-specific routing condition was successfully resolved.
+```bash
+ip rule show
+```
+
+Inspect routing-policy rules when ordinary route inspection does not explain the selected path.
+
+No routing-policy modification was documented in this ticket.
 
 ---
 
-## 24. Supplementary Security Considerations
+## 24. Recommended Troubleshooting Methodology
+
+The following methodology provides a reusable approach for investigating destination-specific IPv4 connectivity failures.
+
+It is supplementary diagnostic guidance rather than a claim that every step was executed in this exact order during the original ticket.
+
+### Step 1 — Verify IP Configuration
+
+Confirm:
+
+- Source IPv4 addresses.
+- Subnet prefixes.
+- Expected private network.
+- Expected external network.
+- Intended next-hop gateway.
+
+### Step 2 — Verify Interface Availability
+
+Inspect the relevant network interfaces.
+
+Determine whether they are administratively enabled and operational.
+
+### Step 3 — Reproduce the Reported Failure
+
+Test the affected destination.
+
+Record diagnostic messages, packet loss, and other observed symptoms.
+
+### Step 4 — Establish the Scope
+
+Compare:
+
+- Local connectivity.
+- Gateway connectivity.
+- Connectivity to the affected external destination.
+- Other relevant external destinations, when authorized.
+
+Determine whether the failure is local, destination-specific, or more widespread.
+
+### Step 5 — Inspect the Selected Route
+
+Use ip route get to determine the actual path selected for the affected destination.
+
+Inspect the outgoing interface, selected source address, and gateway.
+
+### Step 6 — Inspect the Routing Table
+
+Identify matching connected routes, host routes, and default routes.
+
+Determine whether a more specific route is overriding the intended path.
+
+### Step 7 — Capture Relevant Traffic
+
+Capture ARP and ICMP traffic on the selected interface.
+
+Repeat the affected connectivity test while capturing traffic.
+
+### Step 8 — Analyze Neighbor Resolution
+
+Determine whether the host is resolving:
+
+- The correct local destination.
+- The intended next-hop gateway.
+- An unexpected remote destination.
+
+Correlate the ARP target with the selected route.
+
+### Step 9 — Identify the Root Cause
+
+Use host configuration and packet evidence together.
+
+Do not conclude that an interface is down or a gateway is unavailable solely because ARP requests remain unanswered.
+
+### Step 10 — Apply the Targeted Correction
+
+Remove or correct the identified incorrect route when authorized.
+
+For this documented ticket, the corrective command was:
+
+```bash
+sudo ip route del 1.1.1.1/32 dev enp0s8
+```
+
+### Step 11 — Verify Correct Route Selection
+
+Confirm the intended gateway, outgoing interface, and selected source IPv4 address.
+
+### Step 12 — Repeat the Original Connectivity Test
+
+Verify whether the original destination is now reachable.
+
+### Step 13 — Capture Recovery Traffic
+
+Verify successful next-hop ARP resolution and subsequent ICMP communication.
+
+### Step 14 — Evaluate Persistence
+
+Determine whether the incorrect route originated from runtime configuration or persistent network configuration.
+
+This is a supplementary production consideration.
+
+Persistent configuration verification was not independently established in the original guided ticket.
+
+### Step 15 — Document the Ticket
+
+Record:
+
+- Initial symptoms.
+- Scope of the failure.
+- Original route selection.
+- Incorrect ARP target.
+- Root cause.
+- Corrective action.
+- Corrected route selection.
+- Successful gateway resolution.
+- Post-resolution connectivity results.
+- Supporting evidence.
+- Remaining evidence limitations.
+
+---
+
+## 25. Security Considerations
 
 ### Confidentiality
 
-ARP communication exposes local IPv4-to-MAC address associations.
+ARP and ordinary IPv4 ICMP communication do not inherently provide application-data encryption.
 
-ICMP communication may expose:
+The supplied captures expose information including:
 
-- Network endpoint information.
-- ICMP message types and codes.
-- ICMP identifiers.
-- Sequence numbers.
-- Unencrypted Echo data.
-- Other information associated with the captured communication.
+- Private IPv4 addresses.
+- External test destination addresses.
+- MAC addresses.
+- ARP operation codes.
+- ICMP message types.
+- ICMP identifiers and sequence numbers.
+- Packet timing.
+- ICMP data bytes.
 
-Private lab IPv4 addresses and virtual network adapter MAC addresses do not automatically constitute high-risk confidential information.
+Both original packet captures were preserved without modification.
 
-Their publication suitability depends on the surrounding environment and associated information.
-
-The exact contents of the original ICMP payloads require raw capture verification.
-
-No claim is made that the original captures have been independently verified as free of credentials, sensitive data, or unintended application payloads.
-
----
+Technical evidence verification and public publication suitability remain separate considerations.
 
 ### Integrity
 
-Incorrect routing entries can alter intended network forwarding behavior.
+Unauthorized or incorrect routing changes can alter the path selected for network communication.
 
-In managed environments, unauthorized routing modifications could potentially redirect traffic, disrupt communication, or interfere with expected network paths.
+ARP also does not inherently authenticate the claimed IPv4-to-MAC address mapping.
 
-The original exercise establishes a controlled routing misconfiguration.
+No malicious route modification, ARP spoofing, traffic interception, or unauthorized activity was established in this ticket.
 
-It does not establish malicious route manipulation, unauthorized administrative activity, ARP spoofing, or traffic interception.
-
-Original packet captures should be preserved as evidence.
-
-Any sanitized or recreated publication artifact should be clearly identified and must not be represented as an unchanged original capture.
-
-The binary integrity and preservation status of the original PCAP files have not been independently established during the current documentation review.
-
----
+The documented root cause was an incorrect destination-specific route in a controlled homelab.
 
 ### Availability
 
-The incorrect destination-specific route prevented successful communication with the tested external IPv4 destination.
+An incorrect route can prevent communication with a specific destination even when network interfaces and local connectivity remain operational.
 
-Local communication and both network interfaces remained operational.
+The documented failure affected reachability to the tested external IPv4 address.
 
-This represented a destination-specific availability failure rather than a complete network outage.
+Removing the incorrect route restored the intended path and successful ICMP communication.
 
-Removing the incorrect route restored the intended gateway path and successful ICMP communication with 1.1.1.1.
+### Least-Change Troubleshooting
 
-The exercise does not independently establish the availability of every external destination or application service.
+The corrective action addressed the identified route directly.
 
----
+No unnecessary firewall, DNS, interface, or unrelated service changes were documented.
 
-### Recommended Improvements
+### Supplementary Production Considerations
 
-In managed environments:
+Depending on the environment, additional considerations may include:
 
-- Monitor unexpected routing-table changes.
-- Restrict unauthorized network configuration modifications.
-- Verify IP addressing and interface state before changing routes.
-- Inspect destination-specific route selection when external connectivity fails.
-- Compare local and external communication paths.
-- Review routing policy rules when multiple routing tables are involved.
-- Verify next-hop gateway reachability.
-- Correlate routing decisions with ARP and ICMP packet observations.
-- Investigate persistent configuration when incorrect routes repeatedly return.
-- Avoid replacing valid default routes unnecessarily.
-- Verify the affected destination after corrective changes.
-- Verify relevant application services when required by the incident scope.
-- Preserve original packet evidence before preparing sanitized publication copies.
+- Authorized network configuration change management.
+- Routing-table monitoring.
+- Configuration backups.
+- Route-change auditing.
+- Persistent network configuration verification.
+- Gateway availability monitoring.
+- Post-change application testing.
+- Documented rollback procedures.
 
-These recommendations are supplementary security and operational considerations.
-
-They are not presented as additional corrective actions performed during the original guided exercise.
-
-The original screenshots and packet captures require confidentiality, integrity, and publication suitability review before public release.
+These are supplementary recommendations rather than additional activities completed during the original guided ticket.
 
 ---
 
-## 25. Key Troubleshooting Findings
+## 26. Key Technical Terminology
 
-- Successful local connectivity does not guarantee successful external connectivity.
-- Operational network interfaces do not guarantee correct route selection.
-- Destination-specific routing failures may affect only one external endpoint.
-- Testing a literal IPv4 address does not require DNS resolution of that destination.
-- The ip route get command identifies the selected path toward a specific destination.
-- An IPv4 /32 host route identifies one destination.
-- Longest-prefix matching favors the most specific matching route within the applicable routing table.
-- Linux routing policy can influence which routing table is consulted.
-- An incorrect host route can override a less-specific applicable route.
-- A remote destination incorrectly treated as directly reachable can trigger unsuccessful ARP resolution.
-- Unanswered ARP requests alone do not establish the complete underlying routing configuration.
-- Remote communication through a gateway normally requires resolution of the gateway's hardware address.
-- Ethernet destination addresses and IPv4 destination addresses serve different purposes.
-- Correcting a destination-specific route does not necessarily require replacing the default gateway.
-- Host-level Destination Host Unreachable messages do not independently establish captured ICMP error packets.
-- Ping test counts and packet capture inventories are separate measurements.
-- Ethernet padding and FCS interpretation require appropriate capture evidence.
-- Guest-side packet captures do not independently establish the complete external NAT translation process.
-- Successful ping communication does not establish every external application service's availability.
-- Active route removal does not independently establish persistent configuration repair.
-- Host-level routing diagnostics and packet-level evidence should be correlated when identifying root cause.
-- Post-resolution verification should include both route selection and actual connectivity testing.
-
----
-
-## 26. Skills Demonstrated
-
-- Structured network troubleshooting.
-- Linux network configuration analysis.
-- IPv4 routing diagnostics.
-- Destination-specific route inspection.
-- Local versus external connectivity isolation.
-- Outgoing interface identification.
-- Source IPv4 address selection analysis.
-- IPv4 host route interpretation.
-- Incorrect routing-path identification.
-- ARP next-hop behavior analysis.
-- Gateway resolution troubleshooting.
-- Linux iproute2 command usage.
-- Controlled route removal.
-- tcpdump packet capture.
-- Wireshark ARP and ICMP analysis.
-- Layer 2 and Layer 3 addressing interpretation.
-- Host-level and packet-level evidence correlation.
-- Evidence-based root-cause identification.
-- Post-resolution route verification.
-- Post-resolution ICMP connectivity verification.
-- Structured troubleshooting ticket documentation.
-
-### Supplementary Technical Analysis Topics
-
-The ticket also includes supporting technical references covering:
-
-- IPv4 longest-prefix matching.
-- Linux routing policy and routing-table selection.
-- Directly connected and gateway-based communication.
-- Ethernet and ARP header structure.
-- Ethernet frame length and padding.
-- Frame Check Sequence interpretation.
-- ICMP header structure.
-- ICMP identifier and sequence-number correlation.
-- ICMP payload comparison.
-- IPv4 and ICMP protocol overhead.
-- Packet timing interpretation.
-- VirtualBox NAT evidence limitations.
-- Persistent network configuration considerations.
-- Routing-related security and availability considerations.
-
-These supplementary topics are distinguished from packet-specific observations established by the original guided troubleshooting documentation.
-
----
-
-## 27. Portfolio Evidence
-
-| Evidence | Description |
+| Term | Full Meaning |
 |---|---|
-| Screenshot #16 | Routing Path Failure Linux Evidence |
-| Screenshot #17 | Routing Path Repair and Connectivity Verification |
-| Screenshot #18 | Incorrect Route ARP Packet Analysis (Linux + Wireshark) |
-| Screenshot #19 | Correct Gateway & ICMP Path Verification (Linux + Wireshark) |
-| `Scenario_06_Routing_Path_Failure.pcap` | Documented unanswered ARP requests for the external destination |
-| `Scenario_06_Routing_Path_Success.pcap` | Documented gateway ARP resolution and successful external ICMP communication |
+| ARP | Address Resolution Protocol |
+| ICMP | Internet Control Message Protocol |
+| IP | Internet Protocol |
+| IPv4 | Internet Protocol Version 4 |
+| MAC | Media Access Control |
+| NIC | Network Interface Card |
+| NAT | Network Address Translation |
+| OSI | Open Systems Interconnection |
+| TTL | Time to Live |
+| PCAP | Packet Capture |
+| CLI | Command-Line Interface |
+| CIDR | Classless Inter-Domain Routing |
+| LPM | Longest Prefix Match |
+| FCS | Frame Check Sequence |
+| DNS | Domain Name System |
+| NOC | Network Operations Center |
 
-The screenshot descriptions and numbering follow the original guided troubleshooting documentation.
+### Routing Table
 
-The failure and success PCAP filenames follow the existing repository documentation.
+A collection of routing information used to determine how packets should be delivered toward destination networks or hosts.
 
-### Screenshot Evidence Descriptions
+### Host Route
 
-**Screenshot #16 — Routing Path Failure Linux Evidence**
+A route identifying a single destination address.
 
-Documents the failed external connectivity test, Destination Host Unreachable, and 100% packet loss while local communication with Server01 remains successful.
+For IPv4, a host route uses a /32 prefix.
 
-**Screenshot #17 — Routing Path Repair and Connectivity Verification**
+### Default Route
 
-Documents the corrected route through gateway 10.0.2.2 on enp0s3 and successful ICMP replies from 1.1.1.1.
+A route using the IPv4 destination prefix 0.0.0.0/0.
 
-**Screenshot #18 — Incorrect Route ARP Packet Analysis (Linux + Wireshark)**
+It provides a matching route when no more specific applicable route is selected.
 
-Documents three broadcast ARP requests asking which endpoint owns 1.1.1.1, with 192.168.50.20 identified as the sender IPv4 address.
+### CIDR
 
-**Screenshot #19 — Correct Gateway & ICMP Path Verification (Linux + Wireshark)**
+Classless Inter-Domain Routing.
 
-Documents successful ARP resolution of gateway 10.0.2.2 followed by ICMP Echo Request/Reply communication between 10.0.2.15 and 1.1.1.1.
+CIDR prefix notation identifies the number of leading address bits used to describe a network or route.
 
-These descriptions are based on the original guided troubleshooting document.
+### Prefix Length
 
-The actual embedded screenshot contents remain subject to separate visual verification.
+The number of leading bits used to identify an address prefix.
+
+An IPv4 /32 prefix identifies one address.
+
+An IPv4 /0 prefix matches every IPv4 destination.
+
+### Longest Prefix Matching
+
+The process of selecting the most specific matching destination prefix within the applicable routing table.
+
+### Next Hop
+
+The adjacent destination or router used for the next stage of packet delivery.
+
+### Gateway
+
+A router or gateway function that provides a path toward destinations outside the directly connected network.
+
+### On-Link Destination
+
+A destination treated as directly reachable through the selected local network interface.
+
+### Route Metric
+
+A route attribute that can influence selection among otherwise comparable routes.
+
+### Source Address Selection
+
+The process of selecting the local source IP address used for outgoing communication.
+
+### ARP
+
+Resolves IPv4 addresses to hardware addresses on applicable local networks.
+
+### MAC Address
+
+An identifier used for local data-link communication.
+
+### Broadcast
+
+Communication directed to all applicable recipients within a broadcast domain.
+
+### Unicast
+
+Communication directed to a specific destination.
+
+### NAT
+
+Network Address Translation.
+
+A mechanism that translates network address information between network environments.
+
+### ICMP
+
+Supports IP-layer diagnostic and control messaging.
+
+### TTL
+
+An IPv4 header field that limits packet forwarding lifetime.
+
+### EtherType
+
+An Ethernet header field identifying the encapsulated protocol.
+
+### FCS
+
+Frame Check Sequence.
+
+An Ethernet error-detection field whose presence in a capture depends on the capture mechanism and environment.
+
+### tcpdump
+
+A command-line packet capture and analysis utility.
+
+### Wireshark
+
+A graphical network protocol analyzer used to inspect captured network traffic.
+
+### iproute2
+
+A collection of Linux networking utilities that includes the ip command.
+
+---
+
+## 27. Key Troubleshooting Findings
+
+- Successful local connectivity does not establish successful external connectivity.
+- Operational interfaces do not guarantee correct route selection.
+- A destination-specific route can affect one destination without causing a complete network outage.
+- The ip route get command identifies the selected path toward a specific destination.
+- A /32 IPv4 host route identifies one destination address.
+- A /32 route is more specific than a /0 default route.
+- Longest prefix matching explains why the incorrect host route took precedence.
+- Route selection determines the outgoing interface and next-hop behavior.
+- Incorrect route selection can produce a neighbor-resolution failure.
+- An on-link route can cause Linux to ARP directly for the selected destination.
+- A gateway-based route ordinarily requires resolution of the gateway's MAC address.
+- The remote IPv4 destination and local Ethernet destination are separate addressing fields.
+- The gateway's MAC address is not the remote system's MAC address.
+- The failure capture contained three unanswered ARP requests for 1.1.1.1.
+- The failure capture contained no ICMP packets.
+- A terminal diagnostic must not be misrepresented as a captured ICMP packet.
+- Removing the incorrect host route restored the intended gateway path.
+- Successful gateway ARP resolution preceded successful ICMP communication.
+- The successful capture contained six packets.
+- The gateway ARP reply was recorded as 64 bytes.
+- Captured frame lengths do not independently establish complete physical transmission details.
+- Observed TTL values do not independently establish the complete external routing path.
+- Successful ping does not establish DNS or application service availability.
+- Runtime route removal does not independently establish persistent configuration.
+- Host-level and packet-level evidence provide complementary diagnostic information.
+- Original packet evidence should be preserved without unsupported modification.
+- Technical conclusions should remain within the scope of the available evidence.
+
+---
+
+## 28. Relationship to INC-005
+
+INC-005 and INC-006 demonstrate different underlying causes of unsuccessful ARP resolution.
+
+### Incident Comparison
+
+| Attribute | INC-005 | INC-006 |
+|---|---|---|
+| Primary Problem | Interface availability | Route selection |
+| Destination Type | Local | External |
+| Original Route | Correct | Incorrect |
+| Interface Condition | Destination interface down | Both operational |
+| ARP Target | Correct local destination | Incorrect remote destination |
+| ARP Replies During Failure | None | None |
+| Corrective Action | Restore interface | Remove incorrect route |
+| Failure Packet Count | 3 | 3 |
+| Success Packet Count | 8 | 6 |
+| Final Outcome | Connectivity restored | Connectivity restored |
+
+### INC-005
+
+Server01 selected the correct route toward Server02.
+
+However, Server02's private network interface was down.
+
+The destination could not participate in the required ARP communication.
+
+Restoring the interface corrected the underlying problem.
+
+### INC-006
+
+Server02's network interfaces remained operational.
+
+However, an incorrect host route directed traffic toward the wrong interface.
+
+Linux attempted to resolve the remote destination directly through ARP.
+
+Removing the incorrect route restored the intended gateway path.
+
+### Shared Troubleshooting Lesson
+
+Both tickets produced unanswered ARP requests.
+
+However, their underlying causes were different.
+
+This demonstrates why packet observations must be correlated with host configuration rather than used to assign a root cause solely from a shared network symptom.
+
+---
+
+## 29. Technical Interview Review
+
+### How Would You Explain This Ticket During an Interview?
+
+I completed a guided troubleshooting ticket involving a destination-specific external IPv4 connectivity failure on an Ubuntu Server virtual machine.
+
+Server02 could communicate normally with Server01 on the private lab network but could no longer reach 1.1.1.1.
+
+The external ping test reported Destination Host Unreachable and 100% packet loss.
+
+Because local connectivity and both network interfaces remained operational, I investigated the selected routing path.
+
+I used ip route get 1.1.1.1 and identified that Linux was incorrectly directing traffic through enp0s8 using the private source address 192.168.50.20.
+
+I captured ARP and ICMP traffic using tcpdump and analyzed the capture in Wireshark.
+
+The failure capture showed Server02 repeatedly attempting to resolve 1.1.1.1 directly through ARP on the private network.
+
+I identified an incorrect /32 host route directing that destination through enp0s8.
+
+The route was more specific than a normal default route, which explains why it took precedence for that destination.
+
+I removed the incorrect route using sudo ip route del 1.1.1.1/32 dev enp0s8.
+
+I then used ip route get again and confirmed that Linux selected gateway 10.0.2.2 through enp0s3 with source address 10.0.2.15.
+
+The post-resolution ping test succeeded with 0% packet loss.
+
+Wireshark confirmed successful gateway ARP resolution followed by ICMP Echo Request/Reply communication with the tested external IPv4 address.
+
+During subsequent portfolio verification, both original packet captures were directly inspected.
+
+The failure capture contained three unanswered ARP requests.
+
+The successful capture contained one ARP request, one ARP reply, two ICMP Echo Requests, and two ICMP Echo Replies.
+
+The main lesson was that correct interface operation does not guarantee correct route selection. An incorrect Layer 3 routing decision can produce a Layer 2 neighbor-resolution failure.
+
+---
+
+### Why Did You Test Local Connectivity?
+
+I needed to determine whether the failure affected the entire host or a particular destination.
+
+Successful local communication established that Server02 retained connectivity with Server01.
+
+### Why Did You Use ip route get?
+
+It identifies the route Linux selects for a specific destination.
+
+It helped me determine the selected outgoing interface, source IPv4 address, and applicable next-hop gateway.
+
+### What Was Incorrect About the Original Route?
+
+It directed traffic for 1.1.1.1 through the private enp0s8 interface without the intended gateway.
+
+Linux consequently treated the remote destination as directly reachable.
+
+### What Is a Host Route?
+
+A route that identifies one specific destination address.
+
+An IPv4 host route uses a /32 prefix.
+
+### What Does /32 Mean?
+
+All 32 IPv4 address bits are included in the prefix.
+
+The prefix identifies one IPv4 address.
+
+### What Does /0 Mean?
+
+A /0 prefix contains no fixed destination address bits.
+
+It matches every IPv4 destination and is used for the IPv4 default route.
+
+### What Is Longest Prefix Matching?
+
+It is the process of selecting the most specific matching destination prefix within the applicable routing table.
+
+### Why Did the Incorrect Host Route Take Precedence?
+
+The /32 route matched the specific destination and was more specific than a normal /0 default route.
+
+### Would a Lower Default Route Metric Normally Override a Matching /32 Route?
+
+No.
+
+Within the same applicable routing table, longest prefix matching ordinarily takes precedence over metrics used to compare otherwise comparable routes.
+
+### What Is an On-Link Destination?
+
+A destination treated as directly reachable through the selected local network interface.
+
+### Why Was Linux Sending ARP Requests for 1.1.1.1?
+
+The incorrect host route caused Linux to treat 1.1.1.1 as directly reachable through enp0s8.
+
+Linux therefore attempted to resolve the destination's hardware address directly.
+
+### Why Were Those ARP Requests Unsuccessful?
+
+The remote destination was not reachable as an ordinary directly connected neighbor on the private lab network.
+
+No corresponding ARP reply appeared in the supplied failure capture.
+
+### Did the ARP Requests Alone Establish the Root Cause?
+
+No.
+
+They established the unexpected neighbor-resolution behavior.
+
+The documented route inspection and incorrect host route established the underlying cause.
+
+### What Is a Next Hop?
+
+The adjacent destination or router used for the next stage of packet delivery.
+
+### Which MAC Address Should Be Resolved for a Remote Destination?
+
+For an ordinary gateway-based IPv4 Ethernet route, the host resolves the selected local next-hop gateway's MAC address.
+
+### What Was the Correct Next-Hop Gateway?
+
+```text
+10.0.2.2
+```
+
+### What Was the Correct Outgoing Interface?
+
+```text
+enp0s3
+```
+
+### What Was the Correct Source IPv4 Address?
+
+```text
+10.0.2.15
+```
+
+### How Did You Correct the Failure?
+
+I removed the incorrect host route using:
+
+```bash
+sudo ip route del 1.1.1.1/32 dev enp0s8
+```
+
+### Why Did You Remove the Route Instead of Restarting the Interface?
+
+The interfaces remained operational.
+
+The identified problem involved route selection rather than interface availability.
+
+Removing the incorrect route addressed the underlying cause directly.
+
+### Did You Need to Add a Replacement Default Route?
+
+No replacement default route was documented.
+
+Removing the incorrect host route restored the intended existing gateway path.
+
+### Did You Modify DNS Configuration?
+
+No DNS modification was documented.
+
+The affected connectivity test used a literal IPv4 address and did not require DNS resolution.
+
+### Did You Modify Firewall Rules?
+
+No firewall modification was documented.
+
+The identified root cause was an incorrect destination-specific route.
+
+### Did You Modify Netplan?
+
+No Netplan modification was documented as part of the repair.
+
+### Does ip route del Guarantee Persistent Configuration?
+
+No.
+
+It modifies the runtime routing table.
+
+Persistent configuration depends on the system's network configuration and management mechanisms.
+
+### What Does NAT Stand For?
+
+Network Address Translation.
+
+### Why Was NAT Relevant to This Ticket?
+
+Server02 used a VirtualBox NAT interface for its intended external connectivity.
+
+The incorrect route directed traffic through the private interface instead.
+
+### What Was the Gateway's MAC Address?
+
+```text
+52:54:00:12:35:00
+```
+
+### Was That the MAC Address of 1.1.1.1?
+
+No.
+
+It was the observed local virtual gateway's MAC address.
+
+### What Is the Difference Between the Ethernet and IPv4 Destination?
+
+The Ethernet destination identifies the local next hop.
+
+The IPv4 destination identifies the intended network-layer destination.
+
+In the successful capture, the Ethernet destination was the gateway's MAC address while the IPv4 destination was 1.1.1.1.
+
+### Why Did You Use tcpdump?
+
+It allowed me to capture relevant ARP and ICMP traffic on the selected Linux network interface.
+
+### Why Did You Use Wireshark?
+
+It allowed me to inspect the ARP target during the failure and verify successful gateway resolution and ICMP communication following the repair.
+
+### Was Destination Host Unreachable Captured as an ICMP Packet?
+
+No.
+
+It was a Linux terminal diagnostic.
+
+The supplied failure PCAP contains three ARP requests and no ICMP packets.
+
+### How Many Packets Were in the Failure Capture?
+
+Three packets.
+
+All three were broadcast ARP requests targeting 1.1.1.1.
+
+### How Many Packets Were in the Successful Capture?
+
+Six packets:
+
+- One ARP request.
+- One ARP reply.
+- Two ICMP Echo Requests.
+- Two ICMP Echo Replies.
+
+### What Does the Successful ARP Exchange Establish?
+
+It establishes successful resolution of the intended local gateway's hardware address.
+
+### How Did You Verify the Repair?
+
+I confirmed the corrected route selection, successful gateway ARP resolution, and successful external ICMP communication.
+
+The post-resolution ping test reported 0% packet loss.
+
+### Does Successful Ping Prove DNS Works?
+
+No.
+
+DNS resolution requires separate verification.
+
+### Does Successful Ping Prove HTTPS Works?
+
+No.
+
+HTTPS requires separate transport-layer and application-layer verification.
+
+### Does the Returned TTL of 64 Prove There Were No Intermediate Routers?
+
+No.
+
+The observed TTL in the virtualized NAT-side capture does not independently establish the complete external path.
+
+### What Is the Difference Between INC-005 and INC-006?
+
+INC-005 involved an unavailable destination interface despite correct route selection.
+
+INC-006 involved incorrect route selection despite operational network interfaces.
+
+Both produced unsuccessful ARP resolution, but the underlying causes were different.
+
+### What Would You Investigate if Removing the Route Did Not Restore Connectivity?
+
+I would verify the selected route again, inspect the gateway configuration, verify neighbor resolution, and capture traffic on the intended interface.
+
+Depending on the observations, I would investigate routing policy, NAT connectivity, firewall configuration, and upstream network availability.
+
+These are supplementary troubleshooting considerations rather than additional actions performed during the original ticket.
+
+### Why Is This Ticket Relevant to NOC Work?
+
+It demonstrates structured fault isolation, destination-specific routing analysis, next-hop verification, packet analysis, and evidence-based restoration of connectivity.
+
+### Why Is This Ticket Relevant to Network Engineering?
+
+It demonstrates longest prefix matching, host routes, gateway selection, Layer 2 and Layer 3 addressing, and the relationship between routing decisions and neighbor resolution.
+
+### Why Is This Ticket Relevant to Linux Administration?
+
+It demonstrates Linux route inspection, runtime routing-table management, interface identification, packet capture, and post-resolution verification.
+
+---
+
+## 30. Skills Demonstrated
+
+### Network Troubleshooting
+
+- IPv4 connectivity testing.
+- Local versus external connectivity isolation.
+- Destination-specific fault isolation.
+- Routing-path analysis.
+- Host route identification.
+- Longest prefix matching interpretation.
+- Next-hop gateway analysis.
+- Layer 2 and Layer 3 fault isolation.
+- Targeted connectivity restoration.
+
+### Linux Administration
+
+- Linux command-line diagnostics.
+- iproute2 networking utilities.
+- Routing information inspection.
+- Destination-specific route inspection.
+- Runtime route removal.
+- Network interface identification.
+- Source IPv4 address interpretation.
+- ICMP connectivity testing.
+
+### Packet Analysis
+
+- tcpdump packet capture.
+- Wireshark protocol analysis.
+- Ethernet source and destination inspection.
+- ARP request/reply interpretation.
+- Incorrect ARP target identification.
+- Gateway ARP resolution analysis.
+- IPv4 packet inspection.
+- ICMP Echo Request/Reply correlation.
+- Host-level and packet-level evidence correlation.
+
+### Virtualized Networking
+
+- VirtualBox Internal Network interpretation.
+- VirtualBox NAT interface identification.
+- Private versus external interface differentiation.
+- Virtual gateway identification.
+- Guest-side packet analysis.
+- NAT-side evidence interpretation.
+
+### Subsequent Portfolio Evidence Verification
+
+- Direct raw PCAP inspection.
+- Complete packet-count verification.
+- Ethernet address verification.
+- ARP sender and target field verification.
+- ARP operation-code verification.
+- ICMP identifier verification.
+- ICMP sequence-number verification.
+- ICMP type and code verification.
+- IPv4 TTL verification.
+- ICMP request/reply data comparison.
+- Packet timestamp comparison.
+- Captured frame length reconciliation.
+- PCAP file size reconciliation.
+- Original packet evidence preservation.
+
+These subsequent evidence-verification activities are distinguished from the original guided troubleshooting ticket.
+
+### Security and IT Operations
+
+- Availability-focused troubleshooting.
+- Least-change corrective actions.
+- Routing configuration integrity awareness.
+- Evidence integrity awareness.
+- Evidence confidentiality awareness.
+- Structured technical troubleshooting.
+- Root-cause analysis.
+- Post-resolution verification.
+- Technical troubleshooting ticket documentation.
+
+---
+
+## 31. Portfolio Evidence
+
+The corrected guided portfolio evidence document contains four numbered screenshots associated with this ticket.
+
+### Screenshot #16 — Routing Path Failure Linux Evidence
+
+This exhibit demonstrates:
+
+- Failed external connectivity testing.
+- Destination Host Unreachable.
+- 100% packet loss when testing 1.1.1.1.
+- Continued successful communication with Server01.
+- The distinction between local and external connectivity.
+
+### Evidence Attribution
+
+The screenshot establishes that the external destination was unreachable while local connectivity remained operational.
+
+The screenshot does not independently establish the complete routing-table configuration.
+
+---
+
+### Screenshot #17 — Routing Path Repair and Connectivity Verification
+
+This exhibit demonstrates:
+
+- Corrected destination-specific route selection.
+- Gateway 10.0.2.2.
+- Outgoing interface enp0s3.
+- Selected source IPv4 address 10.0.2.15.
+- Successful external ICMP communication.
+- 0% packet loss.
+
+### Documented Corrected Route
+
+```text
+1.1.1.1 via 10.0.2.2 dev enp0s3 src 10.0.2.15
+```
+
+### Evidence Attribution
+
+The original guided incident documentation establishes the following corrective command:
+
+```bash
+sudo ip route del 1.1.1.1/32 dev enp0s8
+```
+
+The route removal command itself is not pictured in Screenshot #17.
+
+The screenshot establishes the corrected route selection and successful connectivity following the documented repair.
+
+---
+
+### Screenshot #18 — Incorrect Route ARP Packet Analysis
+
+This exhibit demonstrates:
+
+- Three broadcast ARP requests.
+- Server02's private IPv4 address as the sender.
+- 1.1.1.1 as the unresolved target.
+- No corresponding ARP reply.
+- Incorrect direct neighbor-resolution behavior.
+
+### Raw PCAP Correlation
+
+The supplied failure capture contains:
+
+- Three complete packet records.
+- Three broadcast Ethernet ARP requests.
+- Source MAC 08:00:27:d3:71:b3.
+- Source IPv4 192.168.50.20.
+- Target IPv4 1.1.1.1.
+- No ARP replies.
+- No IPv4 packets.
+- No ICMP packets.
+- A recorded duration of 2.044958 seconds.
+
+### Evidence Limitation
+
+The unanswered requests establish unsuccessful resolution of the remote destination during the captured interval.
+
+The documented route inspection and route removal establish the specific underlying routing problem.
+
+---
+
+### Screenshot #19 — Correct Gateway and ICMP Path Verification
+
+This exhibit demonstrates:
+
+- Successful ARP resolution of gateway 10.0.2.2.
+- The gateway's MAC address.
+- Server02's NAT-side IPv4 address.
+- Successful ICMP Echo Request/Reply communication.
+- Restored connectivity to the tested external IPv4 destination.
+
+### Raw PCAP Correlation
+
+The supplied successful capture contains:
+
+- Six complete packet records.
+- One ARP request.
+- One ARP reply.
+- Two ICMP Echo Requests.
+- Two ICMP Echo Replies.
+- Gateway MAC 52:54:00:12:35:00.
+- Server02 NAT MAC 08:00:27:e1:e4:d6.
+- A recorded duration of 1.051651 seconds.
+
+### Evidence Attribution
+
+The screenshot demonstrates successful next-hop resolution and external ICMP communication following the documented route correction.
+
+The complete six-packet sequence is independently established by the supplied successful PCAP.
+
+The screenshot and PCAP do not independently establish DNS resolution, HTTPS connectivity, application availability, or the complete external routing path.
+
+---
+
+### Raw Evidence Files
+
+- `Scenario_06_Routing_Path_Failure(1).pcap`
+- `Scenario_06_Routing_Path_Success(1).pcap`
+
+### Evidence Summary
+
+| Evidence | Supported Observation |
+|---|---|
+| Guided Incident Documentation | Troubleshooting and repair sequence |
+| Screenshot #16 | External failure and successful local connectivity |
+| Screenshot #17 | Corrected route and successful external ping |
+| Screenshot #18 | Unanswered ARP requests for remote destination |
+| Screenshot #19 | Successful gateway ARP and ICMP communication |
+| Failure PCAP | Three broadcast ARP requests |
+| Success PCAP | Six-packet successful communication sequence |
+| Both PCAPs | Verified interface and gateway MAC addresses |
+| Success PCAP | Two successful ICMP request/reply pairs |
 
 ### Evidence Verification Status
 
 | Evidence Component | Status |
 |---|---|
-| Original Guided Troubleshooting Documentation | Reviewed |
-| Repository Markdown | Reviewed and Updated |
-| Screenshot #16 | Visual verification pending |
-| Screenshot #17 | Visual verification pending |
-| Screenshot #18 | Visual verification pending |
-| Screenshot #19 | Visual verification pending |
-| Failure PCAP | Raw packet verification pending |
-| Success PCAP | Raw packet verification pending |
-| Original PCAP File Format | Binary verification pending |
-| PCAP Confidentiality Review | Pending |
-| PCAP Integrity Verification | Pending |
-| PCAP Publication Suitability | Pending |
+| Original Guided Documentation | Reviewed |
+| Repository Markdown | Reviewed and reconciled |
+| Screenshots #16–19 | Previously visually reviewed |
+| Failure PCAP | Available and verified |
+| Success PCAP | Available and verified |
+| Original PCAP Integrity | Preserved |
+| Total Packet Records | 9 — verified |
+| Final Repository Evidence Placement | Pending verification |
 
-The original repository Markdown identifies both failure and success PCAP files for supplementary packet analysis.
+Both original supplied PCAPs remain available within the corrected master archive.
 
-No standalone PCAP or PCAPNG files were present in the supplied master and repository ZIP archives during the documentation review.
-
-Their current standalone availability and contents require separate verification.
-
-The historical supplementary packet analysis remains preserved in the original repository Markdown contained in the supplied repository ZIP.
-
-Screenshot and PCAP publication remain subject to the separate evidence verification process.
+No unverified GitHub evidence download path is provided.
 
 ---
 
-## 28. Source Documentation
+## 32. Source Documentation
 
-This ticket is based on the original Homelab 2 documentation:
+This ticket is supported by the following corrected Homelab 2 documentation:
 
 - `Wireshark_Guided_Incident_Documentation_FINAL.docx`
+- `Wireshark_Guided_Portfolio_Evidence_FINAL.docx`
 
-Supporting network architecture and protocol context is provided by:
+### Raw Evidence Sources
 
-- `Linux_Primary_Lab_Document_FINAL.docx`
-- `Lab_2_Wireshark_Foundation(1).docx`
+- `Scenario_06_Routing_Path_Failure(1).pcap`
+- `Scenario_06_Routing_Path_Success(1).pcap`
 
-The original guided troubleshooting document establishes:
+### Guided Incident Documentation
 
-- The reported external connectivity failure.
-- Continued local communication with Server01.
+The guided incident document establishes:
+
+- Failed external connectivity to 1.1.1.1.
+- Continued successful local connectivity.
 - Operational network interfaces.
-- The original three-packet external ping test.
 - Destination Host Unreachable.
-- The original 100% packet loss.
-- The documented route inspection command.
+- 100% initial ping packet loss.
+- Use of ip route get.
 - Incorrect route selection through enp0s8.
-- The incorrect selected source IPv4 address.
-- tcpdump and Wireshark usage.
-- Three unanswered broadcast ARP requests for 1.1.1.1.
-- The ARP sender IPv4 address of 192.168.50.20.
-- Identification of the incorrect destination-specific host route.
-- The documented route-removal command.
-- Corrected route selection through enp0s3.
-- The restored next-hop gateway of 10.0.2.2.
-- The restored selected source IPv4 address of 10.0.2.15.
+- Selected source IPv4 address 192.168.50.20.
+- Use of tcpdump and Wireshark.
+- Three unanswered ARP requests for 1.1.1.1.
+- Identification of the incorrect destination-specific route.
+- The documented route removal command.
+- Restored gateway selection through enp0s3.
+- Selected source IPv4 address 10.0.2.15.
 - Successful gateway ARP resolution.
-- Successful ICMP Echo Request/Reply communication.
-- The successful two-packet post-resolution ping test.
-- The post-resolution 0% packet loss.
-- Restored connectivity to the tested external destination.
-- Portfolio screenshot references #16 through #19.
+- Successful external ICMP communication.
+- 0% post-resolution ping packet loss.
 
-Standard protocol explanations, illustrative routing examples, supplementary diagnostic references, display filters, and security recommendations are distinguished from explicitly documented troubleshooting actions and packet observations.
+### Guided Portfolio Evidence Documentation
 
-Exact packet-specific measurements requiring raw PCAP verification are not presented as independently verified evidence.
+The portfolio evidence document establishes:
+
+- Screenshot #16 — Routing Path Failure Linux Evidence.
+- Screenshot #17 — Routing Path Repair and Connectivity Verification.
+- Screenshot #18 — Incorrect Route ARP Packet Analysis.
+- Screenshot #19 — Correct Gateway and ICMP Path Verification.
+- The distinction between local and external connectivity.
+- The distinction between the documented route removal and pictured post-repair verification.
+- The correlation between incorrect route selection and unexpected ARP behavior.
+- The correlation between corrected route selection and successful gateway resolution.
+
+### Subsequent Raw PCAP Verification
+
+The supplied captures independently establish:
+
+- Complete packet counts.
+- Complete captured frame lengths.
+- Complete PCAP file sizes.
+- Ethernet source and destination addresses.
+- ARP sender and target fields.
+- ARP operation codes.
+- Three verified interface and gateway MAC addresses.
+- Three unanswered failure requests.
+- Absence of ICMP packets in the failure capture.
+- One successful gateway ARP exchange.
+- Two successful ICMP request/reply pairs.
+- ICMP identifiers and sequence numbers.
+- ICMP types and codes.
+- IPv4 TTL values.
+- ICMP data lengths.
+- Matching ICMP request/reply data.
+- Request/reply timestamp differences.
+- Complete capture durations.
+
+General routing explanations, supplementary diagnostic commands, additional display filters, security considerations, and interview preparation material are distinguished from explicitly documented troubleshooting actions.
 
 ---
 
-## 29. Related Documentation
+## 33. Related Documentation
 
 - [Guided Linux and Wireshark Troubleshooting](README.md)
 - [Foundational Wireshark Exercises](../foundational-exercises/README.md)
-- [FND-002 — ARP Request and Reply](../foundational-exercises/FND-002-arp-request-reply.md)
-- [FND-003 — ICMP Echo Request and Reply](../foundational-exercises/FND-003-icmp-echo-request-reply.md)
+- [FND-002 — ARP Request/Reply](../foundational-exercises/FND-002-arp-request-reply.md)
+- [FND-003 — ICMP Echo Request/Reply](../foundational-exercises/FND-003-icmp-echo-request-reply.md)
 - [INC-001 — TCP Service Unreachable](INC-001-tcp-service-unreachable.md)
 - [INC-002 — DNS Resolution Failure](INC-002-dns-resolution-failure.md)
 - [INC-003 — SSH Public-Key Authentication Failure](INC-003-ssh-authentication-failure.md)
 - [INC-004 — HTTP 403 Forbidden](INC-004-http-403-forbidden.md)
-- [INC-005 — Host Reachability / ARP Resolution Failure](INC-005-host-reachability-arp-failure.md)
+- [INC-005 — Host Reachability / ARP Failure](INC-005-host-reachability-arp-failure.md)
 - [Linux and Wireshark Troubleshooting](../README.md)
+
+### Relationship to FND-002
+
+FND-002 demonstrates successful foundational ARP request/reply communication.
+
+INC-006 applies those concepts to an incorrect next-hop resolution problem caused by a destination-specific routing error.
+
+### Relationship to FND-003
+
+FND-003 demonstrates successful foundational ICMP Echo Request/Reply communication.
+
+INC-006 demonstrates how incorrect route selection can prevent normal IPv4 delivery and how restoring the correct gateway path allows ICMP communication to resume.
+
+### Relationship to INC-001
+
+INC-001 demonstrates TCP service reachability problems.
+
+INC-006 demonstrates an incorrect routing decision that prevents normal communication with the affected destination before transport-layer service verification can occur.
+
+### Relationship to INC-002
+
+INC-002 demonstrates unsuccessful DNS resolution despite underlying IP connectivity.
+
+INC-006 demonstrates an IPv4 routing failure that does not require DNS resolution to reproduce.
+
+### Relationship to INC-003
+
+INC-003 demonstrates unsuccessful SSH authentication despite successful TCP connectivity and SSH transport negotiation.
+
+INC-006 demonstrates a lower-layer routing and next-hop resolution failure.
+
+### Relationship to INC-004
+
+INC-004 demonstrates unsuccessful HTTP resource access despite operational TCP communication.
+
+INC-006 demonstrates a failure involving the selected network path before application communication can be established.
+
+### Relationship to INC-005
+
+INC-005 demonstrates failed ARP resolution caused by an unavailable destination interface.
+
+INC-006 demonstrates failed ARP resolution caused by an incorrect routing decision.
+
+Both tickets emphasize the importance of correlating packet observations with host-level configuration.
+
+These exercises collectively demonstrate structured troubleshooting across multiple network and application layers.
+
+The foundational exercises and guided troubleshooting tickets remain separately classified.
 
 ---
 
-## 30. Final Status
+## 34. Scope and Limitations
 
-**Ticket Status:** Completed — Resolution Verified
+This ticket represents completed guided troubleshooting within a controlled Linux homelab.
 
-**Classification:** Guided Troubleshooting
+It does not represent a production incident or an independently completed troubleshooting ticket.
 
-**Environment:** Controlled Linux Homelab
+### Established by Original Documentation
 
-**Affected Device:** Ubuntu-Server02
+- Failed external connectivity to 1.1.1.1.
+- Continued successful local connectivity.
+- Operational network interfaces.
+- Destination Host Unreachable.
+- 100% initial ping packet loss.
+- Incorrect route selection through enp0s8.
+- Selected private source IPv4 address.
+- Three unanswered ARP requests.
+- Identification of the incorrect destination-specific route.
+- The documented route removal command.
+- Restored gateway selection through enp0s3.
+- Successful gateway ARP resolution.
+- Successful external ICMP communication.
+- 0% post-resolution ping packet loss.
 
-**External Destination:** 1.1.1.1
+### Established by Supplied Raw PCAPs
 
-**Local Connectivity:** Operational
+- Three failure packet records.
+- Six success packet records.
+- Complete captured frame lengths.
+- Complete PCAP file sizes.
+- Three interface and gateway MAC addresses.
+- Ethernet broadcast and unicast destinations.
+- ARP operation codes.
+- ARP sender and target fields.
+- Three unanswered broadcast ARP requests.
+- Absence of ICMP packets in the failure capture.
+- One successful gateway ARP exchange.
+- Two successful ICMP request/reply pairs.
+- ICMP identifiers and sequence numbers.
+- ICMP types and codes.
+- IPv4 TTL values.
+- ICMP data lengths.
+- Matching ICMP request/reply data.
+- Request/reply timestamp differences.
+- Complete capture durations.
 
-**Network Interfaces:** Operational
+### Not Independently Established
 
-**Root Cause:** Incorrect destination-specific IPv4 host route
+The available evidence does not independently establish:
 
-**Incorrect Route Prefix:** 1.1.1.1/32
+- The complete original routing-table transcript.
+- Every exact historical diagnostic command.
+- Complete original tcpdump capture commands.
+- The original mechanism that introduced the incorrect route.
+- Persistent route configuration across future reboots.
+- Every internal Linux neighbor-state transition.
+- Exact configured neighbor retransmission timers.
+- Complete operating system packet queuing behavior.
+- Independent mathematical validation of every packet checksum.
+- Complete physical Ethernet transmission sizes.
+- Presence or absence of an Ethernet FCS in the 64-byte ARP reply.
+- The complete external NAT translation state.
+- The translated external source IPv4 address.
+- Every intermediate external routing hop.
+- The complete external network topology.
+- Additional routing changes.
+- Additional firewall changes.
+- DNS configuration changes.
+- Netplan modifications.
+- Additional service restarts.
+- IPv6 connectivity.
+- DNS service availability.
+- SSH service availability.
+- HTTP or HTTPS service availability.
+- Reachability to every external destination.
+- Long-term external network performance.
+- Production service availability.
+- Malicious routing or ARP activity.
+- Byte-for-byte equivalence with separately retained historical captures.
 
-**Incorrect Outgoing Interface:** enp0s8
+The supplied PCAPs were directly inspected during subsequent portfolio verification.
 
-**Incorrect Selected Source IPv4:** 192.168.50.20
+The original Wireshark exercise was not repeated.
 
-**Original Connectivity Result:** Destination Host Unreachable
+Supplementary diagnostic commands, routing explanations, security recommendations, and interview preparation material do not represent additional completed troubleshooting activities.
 
-**Original Ping Packet Loss:** 100%
+---
 
-**Failure Packet Evidence:** Three unanswered broadcast ARP requests for 1.1.1.1
+## 35. Final Status
 
-**Corrective Action:** Removed the incorrect destination-specific host route
+| Category | Status |
+|---|---|
+| Ticket Status | Completed — Resolution Verified |
+| Classification | Guided Troubleshooting |
+| Environment | Controlled Linux Homelab |
+| Root Cause | Incorrect destination-specific host route |
+| Incorrect Route | 1.1.1.1/32 through enp0s8 |
+| Original Local Connectivity | Operational |
+| Original Network Interfaces | Operational |
+| Original External Connectivity | Failed |
+| Original Ping Packet Loss | 100% |
+| Original ARP Target | 1.1.1.1 |
+| Corrective Action | Incorrect route removal |
+| Corrected Gateway | 10.0.2.2 |
+| Corrected Interface | enp0s3 |
+| Corrected Source IPv4 | 10.0.2.15 |
+| Gateway MAC | 52:54:00:12:35:00 |
+| Post-Repair ARP Resolution | Successful |
+| Post-Repair ICMP Connectivity | Successful |
+| Post-Repair Ping Packet Loss | 0% |
+| Tested External IPv4 Connectivity | Restored |
+| Failure PCAP | Available and verified |
+| Success PCAP | Available and verified |
+| Original PCAP Integrity | Preserved |
+| Failure Packet Count | 3 — verified |
+| Success Packet Count | 6 — verified |
+| Repository Evidence Publication | Pending final verification |
 
-**Corrected Outgoing Interface:** enp0s3
+### Technical Outcome
 
-**Corrected Next-Hop Gateway:** 10.0.2.2
+An incorrect destination-specific IPv4 host route was identified as the underlying cause of Server02's external connectivity failure.
 
-**Corrected Selected Source IPv4:** 10.0.2.15
+The incorrect /32 route caused Linux to select the private enp0s8 interface and treat the remote destination 1.1.1.1 as directly reachable.
 
-**Gateway ARP Resolution:** Successful
+The supplied failure capture independently confirms three unanswered broadcast ARP requests for the remote destination, with no IPv4 or ICMP packets present.
 
-**Post-Resolution ICMP Communication:** Successful
+Removing the incorrect route restored the intended gateway path through 10.0.2.2 on enp0s3.
 
-**Post-Resolution Ping Packet Loss:** 0%
+The supplied successful capture independently confirms successful gateway ARP resolution followed by two ICMP Echo Request/Reply pairs.
 
-**Tested External Connectivity:** Restored
+The complete successful capture contains six packets.
 
-**Technical Outcome:** Server02 retained operational network interfaces and local connectivity but could not reach 1.1.1.1 because an incorrect destination-specific host route directed traffic through the private enp0s8 interface. Removing the incorrect route restored the intended gateway path through 10.0.2.2 on enp0s3. Successful gateway ARP resolution and ICMP Echo Request/Reply communication verified the repair.
+The documented post-resolution connectivity test reported 0% packet loss.
 
-This ticket demonstrates structured, evidence-based troubleshooting of destination-specific IPv4 routing failures through local and external connectivity testing, route-selection analysis, ARP next-hop interpretation, packet capture, corrective route removal, and post-resolution connectivity verification.
+This ticket demonstrates structured, evidence-based troubleshooting across Linux routing management, destination-specific route selection, longest prefix matching, Ethernet next-hop resolution, ARP analysis, ICMP diagnostics, packet analysis, targeted corrective action, and post-resolution connectivity verification.
 
-It represents a completed guided homelab troubleshooting exercise rather than an independent or production incident.
+It represents a completed guided homelab troubleshooting ticket rather than an independent or production incident.
