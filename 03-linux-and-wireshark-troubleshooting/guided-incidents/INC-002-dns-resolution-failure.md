@@ -9,15 +9,18 @@
 | Incident Type | Guided Troubleshooting |
 | Environment | Controlled Linux Homelab |
 | Affected Device | Ubuntu-Server02 |
-| Affected Service | DNS |
-| Standard DNS Transport Protocols | UDP and TCP |
-| Standard DNS Destination Port | 53 |
+| Affected Interface | enp0s3 |
+| Affected Service | DNS Resolution |
 | Root Cause | Incorrect DNS Resolver Configuration |
-| Tools | Linux, resolvectl, tcpdump, Wireshark |
+| Tools | Linux, resolvectl, ping, tcpdump, Wireshark |
 
-This guided troubleshooting exercise demonstrates a structured investigation of a DNS resolution failure despite continued basic IPv4 connectivity.
+This guided troubleshooting ticket demonstrates the investigation and resolution of a Domain Name System (DNS) failure affecting Ubuntu-Server02.
 
-The investigation combines Linux network diagnostics, DNS resolver configuration inspection, packet capture, DNS query and response analysis, corrective configuration changes, and post-resolution verification.
+Basic IPv4 connectivity remained operational, but the server could not resolve domain names.
+
+The investigation combined Linux network diagnostics, DNS configuration inspection, packet capture, and protocol analysis to isolate the failure.
+
+The incorrect DNS resolver configuration was identified and corrected. Successful A and AAAA query-response exchanges were subsequently verified through Wireshark and raw packet capture analysis.
 
 ---
 
@@ -26,72 +29,79 @@ The investigation combines Linux network diagnostics, DNS resolver configuration
 | Component | Configuration |
 |---|---|
 | Affected Device | Ubuntu-Server02 |
+| Operating System | Ubuntu Server |
+| NAT Interface | enp0s3 |
 | NAT IPv4 Address | 10.0.2.15 |
-| NAT Network Interface | enp0s3 |
-| NAT Default Gateway | 10.0.2.2 |
+| NAT Gateway | 10.0.2.2 |
 | Incorrect DNS Resolver | 203.0.113.53 |
-| DNS Management | systemd-resolved |
-| DNS Diagnostic Utility | resolvectl |
+| Working DNS Resolver | 8.8.8.8 |
 | Test Domain | example.com |
-| Standard DNS Destination Port | 53 |
+| DNS Service Port | 53 |
+| DNS Transport Protocols | UDP and TCP |
 | Virtualization Platform | Oracle VirtualBox |
 | Packet Capture Tool | tcpdump |
 | Packet Analysis Tool | Wireshark |
 
-Server02 used its NAT network interface for external network communication.
+The investigation focused on Server02's NAT network interface rather than the separate internal lab network.
 
-The incorrect resolver address, 203.0.113.53, belongs to the TEST-NET-3 documentation range, 203.0.113.0/24.
-
-This address range is reserved for documentation and examples rather than ordinary public Internet services.
+The working DNS resolver address was confirmed through the successful packet capture and portfolio evidence.
 
 ---
 
 ## 1. Reported Issue
 
-Server02 retained basic IPv4 connectivity but was unable to resolve domain names.
+Ubuntu-Server02 could communicate with the network using IP addresses but was unable to resolve domain names.
 
-Attempts to access example.com resulted in a temporary failure in name resolution despite successful communication with the local NAT gateway.
+Attempts to access example.com resulted in a temporary failure in name resolution.
 
-The troubleshooting objectives were to:
+The investigation was intended to determine whether the failure originated from:
+
+- Basic network connectivity.
+- Incorrect IP configuration.
+- Routing problems.
+- Incorrect DNS resolver configuration.
+- DNS query transmission failures.
+- Missing DNS responses.
+
+### Troubleshooting Objectives
 
 - Verify basic IPv4 connectivity.
-- Distinguish hostname resolution failure from a general network connectivity problem.
+- Distinguish network connectivity from hostname resolution.
 - Inspect the active DNS resolver configuration.
-- Capture and analyze DNS traffic.
-- Identify whether DNS queries were receiving responses.
-- Determine the underlying cause of the resolution failure.
-- Restore the working DNS resolver configuration.
-- Clear the local resolver cache.
+- Verify the expected network path.
+- Capture DNS-related network traffic.
+- Analyze failed DNS communication.
+- Identify and correct the underlying condition.
 - Verify successful DNS resolution.
-- Confirm restored DNS communication through packet analysis.
+- Correlate host-level diagnostics with packet-level evidence.
 
 ---
 
-## 2. Initial Assessment
+## 2. Initial Symptoms
 
-### Initial Symptoms
+### Observed Conditions
 
-| Verification Item | Observed Result |
+| Verification Item | Result |
 |---|---|
 | Basic IPv4 Connectivity | Operational |
-| Local NAT Gateway Reachability | Successful |
+| NAT Gateway Reachability | Successful |
 | Hostname Resolution | Failed |
-| Test Domain | example.com |
-| Reported Error | Temporary failure in name resolution |
 | Configured DNS Resolver | 203.0.113.53 |
-| DNS Responses | None observed in the failed capture |
+| DNS Queries | Transmitted |
+| DNS Responses | Not observed |
+| Application Access by Hostname | Affected |
 
-The difference between successful local IP communication and unsuccessful hostname resolution indicated that the failure required investigation beyond basic network reachability.
+The successful gateway connectivity test established that Server02 retained basic IPv4 communication with its local NAT gateway.
 
-Successful communication with the NAT gateway did not independently establish external Internet connectivity or DNS functionality.
+However, hostname-based communication failed.
+
+This difference justified investigating DNS configuration and communication rather than assuming a complete network outage.
 
 ---
 
 ## 3. Troubleshooting and Investigation
 
-### Step 1 — Basic IPv4 Connectivity Verification
-
-The investigation began by testing communication with the local NAT gateway.
+### Step 1 — Verify Basic IPv4 Connectivity
 
 The following command was executed on Server02:
 
@@ -103,21 +113,27 @@ ping -c 2 10.0.2.2
 
 | Component | Purpose |
 |---|---|
-| `ping` | Test IP reachability using ICMP Echo messages |
-| `-c 2` | Send two Echo Requests |
-| `10.0.2.2` | Specify the NAT gateway as the destination |
+| ping | Test IP reachability using ICMP |
+| -c 2 | Send two ICMP Echo Requests |
+| 10.0.2.2 | Specify the NAT gateway |
 
 ### Observed Result
 
-The connectivity test succeeded.
+The gateway responded successfully.
 
-This established that Server02 could communicate with its local NAT gateway.
+### Interpretation
 
-However, successful gateway communication did not independently establish that external destinations or DNS services were reachable.
+Successful ICMP communication established basic IPv4 reachability between Server02 and its NAT gateway.
+
+Because the test used an IP address directly, DNS resolution was not required.
+
+This helped distinguish the reported hostname-resolution failure from a complete loss of local network connectivity.
+
+Successful gateway reachability alone does not establish that every external destination or application is reachable.
 
 ---
 
-### Step 2 — Hostname Resolution Testing
+### Step 2 — Test Hostname Resolution
 
 The following command was executed on Server02:
 
@@ -125,141 +141,152 @@ The following command was executed on Server02:
 ping -c 2 example.com
 ```
 
-### Command Breakdown
-
-| Component | Purpose |
-|---|---|
-| `ping` | Test IP reachability using ICMP Echo messages |
-| `-c 2` | Specify two Echo Requests |
-| `example.com` | Specify the destination using a hostname |
-
 ### Observed Result
 
 ```text
 Temporary failure in name resolution
 ```
 
-The failure occurred during hostname resolution.
+### Interpretation
 
-The command could not obtain the destination address required to initiate the intended ICMP exchange.
+Unlike the gateway test, this command required the system to resolve a hostname before transmitting ICMP Echo Requests to the resolved destination.
 
-### Initial Diagnostic Comparison
+The reported error identified a name-resolution failure.
+
+The result did not establish that example.com was unreachable at the IP layer.
+
+Instead, the system could not obtain the address required to attempt the hostname-based communication.
+
+### Diagnostic Comparison
 
 | Test | Result |
 |---|---|
-| `ping -c 2 10.0.2.2` | Successful |
-| `ping -c 2 example.com` | Name resolution failure |
+| Ping NAT gateway by IP address | Successful |
+| Ping example.com by hostname | Name resolution failed |
 
-The results justified further investigation of the DNS resolver configuration and DNS communication.
+The comparison narrowed the investigation toward DNS resolution.
 
 ---
 
-### Step 3 — DNS Resolver Configuration Inspection
+### Step 3 — Inspect Active DNS Configuration
 
-The active DNS configuration was inspected using:
+The following command was executed:
 
 ```bash
 resolvectl status
+```
+
+### Command Purpose
+
+The `resolvectl` utility communicates with systemd-resolved to inspect and manage DNS resolution settings.
+
+The status command displays resolver information, including applicable global and per-interface DNS configuration.
+
+### Observed DNS Configuration
+
+| Parameter | Observed Value |
+|---|---|
+| Affected Interface | enp0s3 |
+| Configured DNS Resolver | 203.0.113.53 |
+| Hostname Resolution | Failed |
+
+Server02 was configured to use 203.0.113.53 as its DNS resolver.
+
+### Significance of the Resolver Address
+
+The address 203.0.113.53 belongs to the following IPv4 documentation network:
+
+    203.0.113.0/24
+
+This network is designated TEST-NET-3 and is reserved for documentation and examples under RFC 5737.
+
+It is not intended to function as a publicly reachable DNS resolver.
+
+The configured address was therefore inappropriate for the intended external DNS resolution in this controlled lab.
+
+The subsequent packet analysis established the observed communication behavior associated with that configuration.
+
+---
+
+### Step 4 — Verify Network Routing
+
+The original guided troubleshooting documentation confirms that routing was checked and remained operational before DNS traffic was captured.
+
+This helped distinguish the incorrect DNS resolver configuration from a general routing failure.
+
+The exact historical routing inspection command is not recorded in the primary guided incident document.
+
+### Supplementary Routing Inspection Commands
+
+```bash
+ip route show
+```
+
+Displays the current IPv4 routing table.
+
+```bash
+ip route get 203.0.113.53
+```
+
+Displays the route selected for the incorrectly configured resolver address.
+
+```bash
+ip route get 8.8.8.8
+```
+
+Displays the route selected for the working resolver address.
+
+These commands are reusable diagnostic references.
+
+They are not presented as independently confirmed commands executed during the original guided ticket.
+
+---
+
+### Step 5 — Capture DNS-Related Traffic
+
+DNS traffic was captured on Server02's NAT interface, enp0s3, using tcpdump.
+
+The resulting capture was analyzed in Wireshark.
+
+### Why Capture on enp0s3?
+
+The NAT interface was associated with Server02's external network communication.
+
+Capturing on that interface allowed DNS queries directed toward the configured resolver to be examined.
+
+### Supplementary Capture Command
+
+```bash
+sudo tcpdump -nni enp0s3 'port 53'
 ```
 
 ### Command Breakdown
 
 | Component | Purpose |
 |---|---|
-| `resolvectl` | Inspect and manage systemd-resolved functionality |
-| `status` | Display global and per-interface resolver configuration |
+| sudo | Execute with elevated privileges |
+| tcpdump | Capture network traffic |
+| -nn | Disable hostname and service-name resolution |
+| -i enp0s3 | Select the NAT network interface |
+| port 53 | Match traffic involving DNS service port 53 |
 
-### Observed Result
+The port filter includes both TCP and UDP traffic involving port 53.
 
-Server02 was configured to use the following DNS resolver:
+This is useful because conventional DNS can use either transport protocol.
 
-```text
-203.0.113.53
-```
+The exact command used to save the supplied failure and success PCAPs is not independently established.
 
-The configured resolver belonged to the TEST-NET-3 documentation address range.
-
-### DNS Configuration Findings
-
-| Parameter | Observed Value |
-|---|---|
-| Affected Device | Server02 |
-| Configured Resolver | 203.0.113.53 |
-| Resolver Address Range | 203.0.113.0/24 |
-| Address Range Classification | TEST-NET-3 |
-| Resolver Behavior | No DNS responses observed |
-
-The incorrect resolver configuration provided a potential explanation for the hostname resolution failure.
-
-Packet analysis was used to establish whether DNS requests were being transmitted and whether corresponding responses were being received.
+The example above is a supplementary capture reference.
 
 ---
 
-### Step 4 — DNS Packet Capture
+### Step 6 — Analyze Failed DNS Communication
 
-After investigating basic IP connectivity and the resolver configuration, DNS traffic was captured on Server02 using tcpdump.
+Wireshark showed repeated A and AAAA queries for example.com being transmitted from Server02 toward the incorrectly configured DNS resolver.
 
-The documented capture interface was:
+No corresponding DNS responses were visible during the captured interval.
 
-```text
-enp0s3
-```
-
-The original guided troubleshooting document confirms tcpdump usage but does not record the exact capture command.
-
-The resulting PCAP was analyzed in Wireshark.
-
-### Documented Communication Endpoints
-
-| Parameter | Observed Value |
-|---|---|
-| Source Device | Server02 |
-| Source IPv4 Address | 10.0.2.15 |
-| Destination DNS Resolver | 203.0.113.53 |
-| Queried Domain | example.com |
-| Observed Query Types | A and AAAA |
-
-### Observed Packet Behavior
-
-Wireshark showed:
-
-- DNS queries originating from Server02.
-- A queries for example.com.
-- AAAA queries for example.com.
-- Queries directed toward 203.0.113.53.
-- Repeated DNS query attempts.
-- No corresponding DNS responses in the failed capture.
-
-The packet observations established that Server02 was transmitting DNS requests but was not receiving the corresponding DNS responses within the documented capture.
-
-### Conceptual Failure Communication Flow
-
-```text
-Server02                         Incorrect DNS Resolver
-10.0.2.15                        203.0.113.53
-
-    A query ---------------------->
-
-          No DNS response observed
-
-    AAAA query ------------------->
-
-          No DNS response observed
-
-    Repeated queries ------------->
-
-          No DNS response observed
-```
-
-This diagram illustrates the documented failure behavior.
-
-It does not represent exact packet ordering, packet counts, or individual packet timestamps.
-
----
-
-### Step 5 — DNS Response Filter Verification
-
-The following Wireshark display filter was explicitly applied during the original guided exercise:
+### Documented DNS Response Filter
 
 ```wireshark
 dns.flags.response == 1
@@ -267,25 +294,19 @@ dns.flags.response == 1
 
 ### Documented Result
 
-```text
-0 matching packets
-```
+    0 matching packets
 
-The filter displayed no packets identified by Wireshark as DNS responses within the failed capture.
+The result established that no DNS application-layer responses were displayed in the failed capture.
 
-### Evidence Interpretation
+Subsequent raw PCAP verification confirmed the absence of DNS responses and identified additional TCP connection attempts and reset responses that were excluded by the DNS display filter.
 
-The filter result supported the observed absence of DNS query-response exchanges.
+### Important Interpretation
 
-However, a display filter returning zero packets does not independently establish that:
+The absence of DNS responses does not mean that every packet received no response.
 
-- No other network traffic was present.
-- No transport-layer responses occurred.
-- No intermediary generated an error.
-- No response occurred outside the capture window.
-- Every possible response was successfully captured and decoded.
+The complete capture contains TCP RST/ACK packets.
 
-The result must be interpreted alongside the observed DNS requests, active resolver configuration, and original troubleshooting context.
+These are transport-layer responses rather than DNS application-layer answers.
 
 ---
 
@@ -293,41 +314,54 @@ The result must be interpreted alongside the observed DNS requests, active resol
 
 ### Identified Root Cause
 
-Server02 was configured to use an incorrect and non-responsive DNS resolver:
+Server02 was configured to use an incorrect DNS resolver:
 
-```text
-203.0.113.53
-```
+    203.0.113.53
 
-Although basic IP connectivity remained operational, DNS queries sent toward the configured resolver did not receive corresponding DNS responses.
+Although basic IPv4 connectivity remained operational, DNS queries sent toward the configured resolver did not receive corresponding DNS application-layer responses.
 
 This prevented successful hostname resolution.
 
 ### Supporting Evidence
 
-- Server02 successfully communicated with the local NAT gateway.
+- Server02 successfully communicated with its NAT gateway.
 - Hostname-based connectivity testing failed.
 - The system reported a temporary failure in name resolution.
-- `resolvectl status` identified 203.0.113.53 as the configured DNS resolver.
-- Wireshark showed repeated A and AAAA queries for example.com.
-- No corresponding DNS responses were observed in the failed capture.
-- The DNS response display filter returned zero matching packets.
-- Restoring the working resolver configuration resulted in successful DNS resolution.
+- `resolvectl status` identified the incorrect resolver.
+- Routing remained operational according to the guided documentation.
+- Wireshark displayed repeated A and AAAA queries.
+- No DNS application-layer responses were observed.
+- The complete failure capture contained unsuccessful TCP connection attempts.
+- Restoring the normal resolver configuration resulted in successful DNS communication.
 
 ### Root Cause Classification
 
 | Category | Finding |
 |---|---|
-| Basic IP Connectivity | Operational |
+| Local IPv4 Connectivity | Operational |
+| Routing | Operational |
 | DNS Configuration | Incorrect |
-| DNS Query Transmission | Observed |
-| DNS Response Reception | Not observed in the failed capture |
+| UDP DNS Query Transmission | Observed |
+| DNS Response Reception | Not observed |
+| DNS-over-TCP Establishment | Not observed |
 | Hostname Resolution | Failed |
-| Primary Root Cause | Incorrect DNS resolver configuration |
 
-The controlled investigation identified the incorrect resolver configuration as the cause of the documented DNS availability failure.
+The controlled troubleshooting sequence supports the incorrect DNS resolver configuration as the underlying cause of the documented failure.
 
-The absence of DNS responses alone would not independently establish the precise root cause in an unrelated network environment.
+### Root Cause Limitation
+
+Unanswered DNS queries alone do not independently establish why a resolver failed to respond.
+
+Other possible explanations in an unrelated environment could include:
+
+- Resolver unavailability.
+- Incorrect routing.
+- Firewall filtering.
+- Packet loss.
+- Network-path problems.
+- DNS service failures.
+
+The diagnosis in this ticket is supported by the active resolver configuration, documented network checks, packet observations, and successful recovery after restoring the working configuration.
 
 ---
 
@@ -337,7 +371,7 @@ The normal DNS configuration on Server02's NAT interface was restored.
 
 ### Step 1 — Revert Runtime DNS Configuration
 
-The following command was executed on Server02:
+The following command was executed:
 
 ```bash
 sudo resolvectl revert enp0s3
@@ -347,28 +381,28 @@ sudo resolvectl revert enp0s3
 
 | Component | Purpose |
 |---|---|
-| `sudo` | Execute with elevated privileges |
-| `resolvectl` | Manage systemd-resolved configuration |
-| `revert` | Revert per-interface runtime resolver settings |
-| `enp0s3` | Specify the affected NAT network interface |
+| sudo | Execute with elevated privileges |
+| resolvectl | Manage systemd-resolved settings |
+| revert | Revert per-interface runtime settings |
+| enp0s3 | Specify the affected interface |
 
-The command removed the applicable runtime per-interface resolver configuration overrides.
+### Purpose
 
-Server02 returned to its working DNS resolver configuration.
+The command removed the applicable runtime per-interface resolver overrides.
+
+This allowed Server02 to return to its normal working resolver configuration.
 
 ### Configuration Scope
 
-The `resolvectl revert` command operates on per-interface runtime resolver settings.
+The command operates on runtime resolver settings associated with the specified interface.
 
-It does not necessarily rewrite persistent Netplan configuration, DHCP configuration, or other network management configuration files.
+It does not independently establish that persistent Netplan, DHCP, or other network management configuration files were modified.
 
-The original guided troubleshooting document establishes successful restoration of the working DNS configuration.
-
-It does not establish that persistent network configuration files were modified.
+No persistent configuration file modification is attributed to the original guided ticket.
 
 ---
 
-### Step 2 — Clear Resolver Cache
+### Step 2 — Flush DNS Caches
 
 The following command was executed:
 
@@ -380,764 +414,2029 @@ sudo resolvectl flush-caches
 
 | Component | Purpose |
 |---|---|
-| `sudo` | Execute with elevated privileges |
-| `resolvectl` | Manage systemd-resolved functionality |
-| `flush-caches` | Clear local resolver caches |
+| sudo | Execute with elevated privileges |
+| resolvectl | Manage systemd-resolved functionality |
+| flush-caches | Clear local resolver caches |
 
-Clearing the local resolver cache reduced the possibility of subsequent verification relying on previously cached DNS results.
+### Purpose
 
-The cache flush did not independently correct the incorrect resolver configuration.
+Clearing the local resolver caches reduced the possibility that subsequent verification would rely on previously cached DNS results.
 
-The resolver configuration restoration and cache flush served separate purposes within the resolution process.
+The cache flush did not independently correct the incorrect resolver address.
+
+The two commands served different purposes:
+
+| Command | Function |
+|---|---|
+| resolvectl revert | Restore normal interface resolver settings |
+| resolvectl flush-caches | Clear locally cached DNS information |
+
+Flushing the local cache does not necessarily clear caches maintained by upstream DNS resolvers.
 
 ---
 
-## 6. Post-Resolution Connectivity Testing
+## 6. Post-Resolution Verification
 
-After restoring the working DNS configuration and clearing the resolver cache, a new DNS lookup for example.com was performed.
+After restoring the normal resolver configuration and clearing the local DNS caches, a new DNS lookup for example.com was performed.
 
 ### Observed Result
 
-The DNS lookup completed successfully.
+The lookup completed successfully.
 
 A second packet capture showed successful A and AAAA query-response exchanges.
 
-### Documented Verification Results
+### Verified Working Resolver
+
+The successful capture establishes communication with:
+
+    8.8.8.8
+
+This address is associated with Google Public DNS.
+
+The original guided documentation records restoration of the working resolver configuration.
+
+The successful PCAP and portfolio evidence identify 8.8.8.8 as the resolver used during verification.
+
+The evidence does not establish that 8.8.8.8 was manually configured during the repair.
+
+### Verification Results
 
 | Verification Item | Result |
 |---|---|
-| Working DNS Configuration Restored | Successful |
-| Resolver Cache Cleared | Completed |
+| Normal DNS Configuration Restored | Successful |
+| Local DNS Caches Cleared | Completed |
 | Subsequent DNS Lookup | Successful |
-| A Query-Response Exchange | Observed |
-| AAAA Query-Response Exchange | Observed |
-| IPv4 Address Answers | Returned |
+| A Query-Response Exchange | Verified |
+| AAAA Query-Response Exchange | Verified |
+| IPv4 Address Answers | Verified |
+| IPv6 Address Answers | Verified |
+| DNS Response Code | NOERROR |
 | DNS Resolution | Restored |
 
-The exact command used to initiate the successful verification lookup is not recorded in the original guided troubleshooting document.
+The exact command used to initiate the successful verification lookup is not recorded in the primary guided incident document.
 
-The exact working resolver address is also not established by that document.
+### Supplementary Verification Commands
 
-No unsupported resolver address or verification command is attributed to the original exercise.
-
----
-
-## 7. Wireshark Packet Analysis
-
-The original guided troubleshooting documentation records two distinct DNS communication conditions.
-
-### Stage 1 — Failed DNS Communication
-
-| Observed Event | Result |
-|---|---|
-| A Queries | Observed |
-| AAAA Queries | Observed |
-| Repeated Query Attempts | Observed |
-| Corresponding DNS Responses | Not observed |
-| DNS Response Filter | Zero matching packets |
-| Hostname Resolution | Failed |
-
-The failed capture demonstrated repeated DNS queries directed toward the incorrect resolver without corresponding DNS responses.
-
----
-
-### Stage 2 — Successful DNS Communication
-
-After the resolver configuration was restored, a second packet capture showed successful query-response exchanges.
-
-### Documented Protocol Progression
-
-| Record Type | Query | Corresponding Response |
-|---|---|---|
-| A | Observed | Observed |
-| AAAA | Observed | Observed |
-
-### Conceptual Successful Communication Flow
-
-```text
-Server02                         Working DNS Resolver
-10.0.2.15
-
-    A query ---------------------->
-
-        <---------------- A response
-
-    AAAA query ------------------->
-
-        <------------- AAAA response
+```bash
+resolvectl status
 ```
 
-The diagram illustrates the documented successful query-response relationships.
+Inspect the active resolver configuration.
 
-It does not establish exact packet ordering, transport protocol, packet count, or individual response intervals.
+```bash
+resolvectl query example.com
+```
 
-The documented exchanges establish that DNS communication was restored following the corrective configuration changes.
+Perform a hostname lookup using systemd-resolved.
+
+```bash
+resolvectl query -t A example.com
+```
+
+Request IPv4 address records.
+
+```bash
+resolvectl query -t AAAA example.com
+```
+
+Request IPv6 address records.
+
+These commands are supplementary diagnostic references rather than independently confirmed original verification commands.
 
 ---
 
-## 8. DNS Record Type Analysis
+## 7. Verified Raw Packet Captures
 
-The original guided troubleshooting document confirms that both A and AAAA queries were observed.
+Two original packet captures were supplied for this guided troubleshooting ticket.
 
-### DNS Record Types
+### Failure Capture
 
-| Record Type | Numeric Type | Purpose |
+Actual supplied filename:
+
+    Scenario_02_DNS_Resolution_Failure(1).pcap
+
+### Success Capture
+
+Actual supplied filename:
+
+    Scenario_02_DNS_Resolution_Success(1).pcap
+
+### Capture Comparison
+
+| Attribute | Failure | Success |
 |---|---|---|
-| A | 1 | Associate a domain name with an IPv4 address |
-| AAAA | 28 | Associate a domain name with an IPv6 address |
+| File Format | Classic PCAP | Classic PCAP |
+| File Size | 4,814 bytes | 504 bytes |
+| Packet Records | 54 | 4 |
+| Network Protocol | IPv4 | IPv4 |
+| UDP Packets | 8 | 4 |
+| TCP Packets | 46 | 0 |
+| DNS Queries | 8 | 2 |
+| DNS Responses | 0 | 2 |
+| Resolver | 203.0.113.53 | 8.8.8.8 |
+| Duration | 77.526442 s | 0.083857 s |
 
-A and AAAA queries can both be transmitted using IPv4 or IPv6 transport.
+### Evidence Integrity
 
-The requested DNS record type does not independently determine the network-layer protocol used to communicate with the DNS resolver.
+All 58 packet records across both captures were directly inspected during subsequent portfolio verification.
+
+Both original supplied PCAPs were preserved without modification.
+
+Their corresponding copies in the corrected master archive are byte-identical to the supplied files.
+
+Byte-for-byte equivalence with separately retained historical capture files has not been established.
+
+The exact commands used to save the supplied captures are not independently established.
 
 ---
 
-### Documented A Record Response
+## 8. Failed DNS Capture Analysis
 
-The successful A response returned the following IPv4 addresses for example.com:
+### Verified Communication Endpoints
 
-| Record Type | Returned IPv4 Address |
+| Parameter | Value |
 |---|---|
-| A | 172.66.147.243 |
-| A | 104.20.23.154 |
+| Source Device | Ubuntu-Server02 |
+| Client IPv4 Address | 10.0.2.15 |
+| Configured Resolver | 203.0.113.53 |
+| Destination Service Port | 53 |
+| Queried Domain | example.com |
+| Network Protocol | IPv4 |
+| Transport Protocols | UDP and TCP |
 
-These addresses are historical observations from the original controlled lab exercise.
+### Complete Packet Distribution
 
-DNS records may change over time.
-
-The documented addresses should not be interpreted as guaranteed current DNS records for example.com.
-
----
-
-### Documented AAAA Query-Response Exchange
-
-The original guided troubleshooting document confirms a successful AAAA query-response exchange.
-
-The exact returned IPv6 addresses and individual AAAA answer records are not established by the primary source.
-
-Those values require separate packet evidence verification.
-
-Successful AAAA resolution does not independently establish that Server02 can reach the returned IPv6 destinations.
-
-IPv6 connectivity must be verified separately.
-
----
-
-## 9. DNS Transaction and Header Interpretation
-
-DNS messages contain header fields used to identify transactions, distinguish queries from responses, and describe message contents.
-
-### Standard DNS Header Fields
-
-| Field | Purpose |
+| Packet Category | Count |
 |---|---|
-| Transaction ID | Helps associate DNS responses with corresponding queries |
-| QR | Identifies a message as a query or response |
-| Opcode | Identifies the DNS operation |
-| AA | Indicates an authoritative answer |
-| TC | Indicates message truncation |
-| RD | Indicates recursion desired |
-| RA | Indicates recursion available |
-| RCODE | Indicates the response status |
-| QDCOUNT | Number of entries in the question section |
-| ANCOUNT | Number of resource records in the answer section |
-| NSCOUNT | Number of resource records in the authority section |
-| ARCOUNT | Number of resource records in the additional section |
+| TCP SYN | 41 |
+| TCP RST/ACK | 5 |
+| UDP DNS A Queries | 4 |
+| UDP DNS AAAA Queries | 4 |
+| DNS Application Responses | 0 |
+| Total Captured Packets | 54 |
 
-These fields provide context for analyzing DNS query-response exchanges.
+### Transport Protocol Distribution
 
-### Transaction Correlation
+| Protocol | Packets | Percentage |
+|---|---|---|
+| TCP | 46 | 85.2% |
+| UDP | 8 | 14.8% |
+| Total | 54 | 100% |
 
-DNS transaction identifiers help associate requests with corresponding responses.
+The eight UDP DNS queries represent only part of the complete failure capture.
 
-A reliable transaction analysis should also consider:
+The remaining 46 packets consist of TCP SYN and TCP RST/ACK packets.
 
-- Source and destination addresses.
+### Important Evidence Distinction
+
+The original portfolio screenshot displays eight DNS packets using the Wireshark DNS display filter.
+
+The complete raw capture contains 54 packets.
+
+A display filter changes which captured packets are displayed; it does not remove the other packets from the underlying capture file.
+
+---
+
+## 9. Failed UDP DNS Query Analysis
+
+All eight UDP DNS queries were directed from 10.0.2.15 toward 203.0.113.53 on UDP port 53.
+
+Each query requested records for example.com.
+
+### Verified Query Sequence
+
+| Frame | Type | Transaction ID | Source Port |
+|---|---|---|---|
+| 15 | A | 0x1ed4 | 60584 |
+| 16 | AAAA | 0xd4d0 | 39689 |
+| 18 | A | 0x1ed4 | 60584 |
+| 19 | AAAA | 0xd4d0 | 39689 |
+| 43 | AAAA | 0xd4d0 | 50666 |
+| 44 | A | 0x1ed4 | 36297 |
+| 46 | AAAA | 0xd4d0 | 50666 |
+| 47 | A | 0x1ed4 | 36297 |
+
+### Query Distribution
+
+| Record Type | Query Count | Responses |
+|---|---|---|
+| A | 4 | 0 |
+| AAAA | 4 | 0 |
+| Total | 8 | 0 |
+
+### Transaction Identifier Interpretation
+
+The A queries reused transaction identifier 0x1ed4.
+
+The AAAA queries reused transaction identifier 0xd4d0.
+
+The earlier and later query attempts used different UDP source ports.
+
+A DNS transaction identifier should therefore be interpreted alongside:
+
+- Source and destination IP addresses.
 - Transport protocol.
 - Source and destination ports.
 - Queried domain name.
 - Requested record type.
 - Query and response direction.
-- Surrounding transaction context.
+- Transaction context.
 
-A transaction identifier alone does not necessarily identify a globally unique DNS exchange.
+A transaction identifier alone does not uniquely identify every DNS exchange.
 
-Identifiers can be reused across different transactions.
+### Verified DNS Query Header
 
-### Query and Response Flags
+All eight UDP queries contained the following header characteristics:
 
-| QR Value | Meaning |
+| Field | Value |
 |---|---|
-| 0 | DNS query |
-| 1 | DNS response |
+| Header Flags | 0x0100 |
+| QR | 0 — Query |
+| Opcode | 0 — Standard Query |
+| RD | 1 — Recursion Desired |
+| TC | 0 — Not Truncated |
+| Question Count | 1 |
+| Answer Count | 0 |
+| Authority Count | 0 |
+| Additional Count | 0 |
+| Query Class | IN — Internet |
 
-The original exercise explicitly used the DNS response flag to isolate response messages.
+No corresponding DNS application-layer responses were present.
 
-The exact transaction identifiers, complete header flag values, record counts, and transport source ports require original PCAP verification.
+### Query Timing
 
-These values are not reproduced as independently verified observations.
+| Frame | Relative Time |
+|---|---|
+| 15 | 20.488183 s |
+| 16 | 20.488233 s |
+| 18 | 25.694707 s |
+| 19 | 25.694766 s |
+| 43 | 61.699028 s |
+| 44 | 61.699077 s |
+| 46 | 66.951610 s |
+| 47 | 66.951652 s |
+
+The observed query timing demonstrates repeated DNS query attempts across the captured interval.
+
+The exact internal resolver retry algorithm and timeout configuration are not independently established by these packet timestamps.
 
 ---
 
-## 10. DNS Transport Protocol Analysis
+## 10. Failed TCP Connection Analysis
 
-Traditional DNS communication can use both UDP and TCP port 53.
+Conventional DNS can use TCP as well as UDP port 53.
 
-### UDP-Based DNS
+The failed capture contains 41 TCP SYN packets directed from Server02 toward 203.0.113.53 on TCP port 53.
 
-UDP is commonly used for conventional DNS queries and responses.
+### Verified TCP Source-Port Flows
 
-UDP does not establish a TCP-style connection before transmitting application data.
+| Client Port | SYN Packets | RST/ACK Packets |
+|---|---|---|
+| 58308 | 7 | 1 |
+| 59338 | 7 | 1 |
+| 53616 | 7 | 1 |
+| 46438 | 7 | 1 |
+| 46706 | 7 | 1 |
+| 41002 | 6 | 0 |
+| Total | 41 | 5 |
 
-When a DNS query receives no response, the resolver may retry the query according to its implementation and configuration.
+### Interpretation
 
-### TCP-Based DNS
+The capture contains six distinct client source-port flows.
 
-DNS can also use TCP port 53.
+Each flow contains repeated SYN packets using the same initial TCP sequence number.
 
-TCP may be used for reasons including:
+These observations are consistent with repeated connection-establishment attempts and SYN retransmission behavior.
 
-- Retrying a DNS exchange after receiving a truncated UDP response.
-- Handling DNS exchanges that require TCP transport.
+The 41 SYN packets do not represent 41 separate TCP connections.
+
+No successful TCP three-way handshake was observed.
+
+### TCP Connection Findings
+
+| Verification Item | Result |
+|---|---|
+| Initial SYN Packets | Observed |
+| Repeated SYN Packets | Observed |
+| SYN/ACK Responses | Not observed |
+| RST/ACK Responses | 5 observed |
+| Successful TCP Handshake | Not observed |
+| Established DNS-over-TCP Session | Not observed |
+
+### Why DNS Uses TCP
+
+DNS may use TCP for reasons including:
+
+- Reliable stream-based DNS communication.
+- Retrying certain unsuccessful DNS exchanges.
+- Handling responses that exceed applicable UDP message-size limits.
+- Retrying after a truncated UDP response.
 - DNS zone transfers.
-- Resolver implementation or configuration requirements.
 
-TCP connection establishment must occur before ordinary DNS application messages can be exchanged over an established TCP connection.
+These are general protocol explanations.
 
-### TCP Connection Behavior
+The supplied failure capture does not independently establish why the resolver attempted TCP communication in this particular exercise.
 
-| Observed TCP Pattern | General Interpretation |
-|---|---|
-| SYN followed by SYN/ACK and ACK | Successful TCP connection establishment |
-| SYN followed by repeated SYN attempts | Missing connection-establishment response |
-| SYN followed by RST/ACK | Explicit connection rejection |
+No truncated UDP DNS response was observed.
 
-A TCP reset is a transport-layer response.
-
-It is not a DNS application-layer response.
-
-A reset observed in traffic directed toward a DNS resolver does not independently establish whether the addressed resolver or an intermediary generated the response.
-
-### Historical Supplementary Analysis
-
-The original repository Markdown included detailed supplementary analysis describing unsuccessful TCP/53 connection attempts during the DNS failure condition.
-
-That analysis included TCP SYN packets, repeated connection attempts, reset responses, and sequence and acknowledgment calculations.
-
-These observations extend beyond the packet-specific details established by the original guided troubleshooting document.
-
-The original PCAP must be inspected before confirming:
-
-- Exact TCP packet counts.
-- Exact connection-attempt counts.
-- TCP retransmission counts.
-- Reset packet counts.
-- Raw sequence and acknowledgment values.
-- Transport source ports.
-- Successful or unsuccessful TCP handshakes.
-- Presence or absence of TCP-carried DNS messages.
-- The origin of observed reset responses.
-
-The standard TCP explanations remain applicable as supplementary troubleshooting references.
+Therefore, the TCP attempts are not attributed specifically to UDP truncation.
 
 ---
 
-## 11. TCP Sequence and Acknowledgment Principles
+## 11. TCP Reset and Sequence Number Analysis
 
-A TCP SYN consumes one sequence number.
+Five reverse-direction TCP RST/ACK packets were observed.
 
-For a conventional SYN without application data or an ACK flag, a reset generated in response normally acknowledges the initial sequence number plus one.
+Their apparent source was 203.0.113.53 on TCP port 53, with destination ports corresponding to five of the client source-port flows.
 
-### Illustrative Calculation
+### Verified Reset Frames
+
+| Frame | Client Port |
+|---|---|
+| 17 | 58308 |
+| 21 | 59338 |
+| 36 | 53616 |
+| 45 | 46438 |
+| 49 | 46706 |
+
+### Verified Raw TCP Sequence Values
+
+| Client Port | Initial SYN Sequence |
+|---|---|
+| 58308 | 2680971006 |
+| 59338 | 2570168558 |
+| 53616 | 3798056676 |
+| 46438 | 3350082411 |
+| 46706 | 497024525 |
+| 41002 | 4050750606 |
+
+### Verified Reset Acknowledgments
+
+| Client Port | RST Acknowledgment |
+|---|---|
+| 58308 | 2680971007 |
+| 59338 | 2570168559 |
+| 53616 | 3798056677 |
+| 46438 | 3350082412 |
+| 46706 | 497024526 |
+| 41002 | Not captured |
+
+Each observed reset acknowledgment equals the corresponding initial SYN sequence number plus one.
+
+For example:
+
+    Initial SYN sequence: 2680971006
+
+    Expected acknowledgment: 2680971007
+
+A SYN consumes one position in TCP sequence space even when it contains no application payload.
+
+### Reset Payload Observation
+
+Each of the five captured RST/ACK packets contains six bytes of TCP payload.
+
+These payload bytes are not classified as valid DNS application-layer answers.
+
+No successful TCP handshake or established DNS-over-TCP session was observed.
+
+### Important Reset Attribution Limitation
+
+The apparent source IPv4 address of a reset packet does not independently establish which device generated it.
+
+A reset could originate from an endpoint or an intermediary capable of rejecting the connection.
+
+The available evidence does not independently identify the reset-generating device.
+
+### Transport-Layer Conclusion
+
+The TCP resets demonstrate that some connection attempts received explicit transport-layer responses.
+
+They do not establish successful DNS communication.
+
+Therefore:
+
+    TCP responses observed: 5
+
+    DNS responses observed: 0
+
+These findings are compatible and must not be treated as contradictory.
+
+---
+
+## 12. Successful DNS Capture Analysis
+
+After restoring the working DNS configuration, the second capture showed successful DNS communication.
+
+### Verified Communication Endpoints
+
+| Parameter | Value |
+|---|---|
+| Client | Ubuntu-Server02 |
+| Client IPv4 Address | 10.0.2.15 |
+| Working Resolver | 8.8.8.8 |
+| Transport Protocol | UDP |
+| Resolver Port | 53 |
+| Queried Domain | example.com |
+| Captured Packets | 4 |
+
+### Complete Packet Sequence
+
+| Frame | Direction | DNS Message |
+|---|---|---|
+| 1 | Client to Resolver | A Query |
+| 2 | Client to Resolver | AAAA Query |
+| 3 | Resolver to Client | A Response |
+| 4 | Resolver to Client | AAAA Response |
+
+### Verified Transaction Identifiers
+
+| Frame | Transaction ID | Type |
+|---|---|---|
+| 1 | 0xbcca | A Query |
+| 2 | 0x9504 | AAAA Query |
+| 3 | 0xbcca | A Response |
+| 4 | 0x9504 | AAAA Response |
+
+### Verified UDP Port Correlation
+
+| Frame | Source Port | Destination Port |
+|---|---|---|
+| 1 | 49903 | 53 |
+| 2 | 60380 | 53 |
+| 3 | 53 | 49903 |
+| 4 | 53 | 60380 |
+
+### Communication Flow
 
 ```text
-Initial SYN sequence number: X
+Server02                  DNS Resolver
+10.0.2.15                 8.8.8.8
 
-SYN consumes one sequence number.
+    A query ------------------->
 
-Expected acknowledgment: X + 1
+    AAAA query ---------------->
+
+        <------------- A response
+
+        <---------- AAAA response
 ```
 
-This calculation illustrates standard TCP reset-generation behavior under the stated conditions.
+The transaction identifiers, record types, endpoint addresses, and UDP ports establish the corresponding query-response relationships.
 
-It does not establish that every TCP reset uses the same sequence or acknowledgment values.
+### Successful Communication Findings
 
-The exact TCP sequence and acknowledgment numbers recorded in the historical repository analysis require original packet verification.
-
-No independent raw packet validation is claimed for those measurements.
+- Both DNS queries were transmitted.
+- Both corresponding responses were received.
+- Both responses reported NOERROR.
+- Each response contained two answer records.
+- The returned records included IPv4 and IPv6 addresses.
+- No TCP connection establishment was required in the supplied successful capture.
 
 ---
 
-## 12. DNS Failure and Response Code Interpretation
+## 13. Verified DNS Answer Records
 
-An unanswered DNS query differs from a DNS query that receives an explicit error response.
+### A Record Response
 
-### Common DNS Response Codes
+Frame 3 contains two IPv4 address answers for example.com.
 
-| Response Code | Name | Meaning |
+| Record Type | Returned Address | DNS TTL |
 |---|---|---|
-| 0 | NOERROR | No DNS protocol error reported |
-| 1 | FORMERR | Format error |
-| 2 | SERVFAIL | Server failed to process the query successfully |
-| 3 | NXDOMAIN | Queried domain name does not exist |
-| 4 | NOTIMP | Requested operation is not implemented |
-| 5 | REFUSED | Server refuses to perform the requested operation |
+| A | 172.66.147.243 | 63 seconds |
+| A | 104.20.23.154 | 63 seconds |
 
-A NOERROR response does not necessarily contain the requested address records.
+### AAAA Record Response
 
-The answer section must also be inspected.
+Frame 4 contains two IPv6 address answers for example.com.
 
-### Failure Interpretation
+| Record Type | Returned Address | DNS TTL |
+|---|---|---|
+| AAAA | 2606:4700:10::ac42:93f3 | 300 seconds |
+| AAAA | 2606:4700:10::6814:179a | 300 seconds |
 
-| Condition | Diagnostic Meaning |
-|---|---|
-| Repeated DNS queries without responses | Investigate resolver reachability, configuration, filtering, or service availability |
-| NXDOMAIN response | The resolver reports that the queried name does not exist |
-| SERVFAIL response | The resolver reports a failure processing the query |
-| REFUSED response | The resolver declines to perform the requested operation |
-| NOERROR with expected address records | Successful resolution of the requested address records |
+### DNS Record Type Comparison
 
-The original failed capture demonstrated repeated DNS queries without corresponding DNS responses.
+| Record Type | Numeric Value | Purpose |
+|---|---|---|
+| A | 1 | Return an IPv4 address |
+| AAAA | 28 | Return an IPv6 address |
 
-It did not establish an explicit DNS error response such as NXDOMAIN or SERVFAIL.
+### DNS TTL
 
-The exact response code and complete DNS flag values in the successful capture require original PCAP verification.
+TTL stands for Time to Live.
 
----
+For DNS resource records, TTL indicates how long the record may be cached before it should be refreshed, subject to applicable resolver behavior.
 
-## 13. DNS TTL and EDNS Context
-
-### DNS Time to Live
-
-DNS resource records can include a Time to Live (TTL) value.
-
-The TTL specifies how long a resource record may ordinarily remain cached before requiring refresh.
-
-DNS record TTL values differ from the IPv4 packet TTL field.
+DNS TTL is different from the IPv4 packet TTL field.
 
 | TTL Type | Purpose |
 |---|---|
-| DNS Record TTL | Controls resource record caching lifetime |
+| DNS Record TTL | Controls resource record cache lifetime |
 | IPv4 Packet TTL | Limits packet forwarding lifetime |
 
-The exact A and AAAA record TTL values recorded in the historical repository analysis require original packet verification.
+The returned addresses and TTL values are historical observations from the supplied capture.
+
+They should not be interpreted as guaranteed current DNS records or original authoritative TTL settings.
+
+### IPv6 Connectivity Limitation
+
+Both A and AAAA query-response exchanges in the successful capture were transported over IPv4 using UDP.
+
+Receiving an AAAA response does not independently establish IPv6 network connectivity.
+
+IPv6 reachability to the returned addresses would require separate testing.
+
+No such external IPv6 connectivity test is attributed to this ticket.
 
 ---
 
-### Extension Mechanisms for DNS
+## 14. DNS Header Analysis
 
-EDNS extends traditional DNS message capabilities.
+DNS headers contain information used to identify transactions, distinguish queries from responses, and describe message contents.
 
-An EDNS OPT pseudo-record can advertise capabilities such as supported UDP payload size.
+### Standard DNS Header Fields
 
-The advertised UDP payload size describes message-handling capability rather than the actual size of an individual captured DNS message.
-
-The OPT pseudo-record is not an ordinary A or AAAA resource record.
-
-Its presence does not independently establish that DNS communication is encrypted or authenticated.
-
-The exact EDNS observations and advertised payload sizes in the historical repository analysis require original PCAP verification.
-
----
-
-## 14. Packet Timing and Capture Scope
-
-Packet timestamps can be used to measure observed intervals between DNS queries, retries, and corresponding responses.
-
-### Common DNS Timing Measurements
-
-| Measurement | Purpose |
+| Field | Meaning |
 |---|---|
-| Query-to-Response Interval | Measure the observed interval between a query and its response |
-| Query Retry Interval | Measure the interval between repeated query attempts |
-| Capture Duration | Measure the interval between the first and last captured packets |
-| TCP Connection Establishment Interval | Measure the observed progression of TCP connection establishment |
+| Transaction ID | Helps correlate queries and responses |
+| QR | Query or Response |
+| Opcode | DNS Operation Code |
+| AA | Authoritative Answer |
+| TC | Truncated Message |
+| RD | Recursion Desired |
+| RA | Recursion Available |
+| RCODE | Response Code |
+| QDCOUNT | Question Count |
+| ANCOUNT | Answer Count |
+| NSCOUNT | Authority Record Count |
+| ARCOUNT | Additional Record Count |
 
-These measurements depend on the capture location, timestamp resolution, packet correlation, and available capture context.
+### Verified Successful Query Headers
+
+Frames 1 and 2 contain:
+
+| Field | Value |
+|---|---|
+| Header Flags | 0x0100 |
+| QR | 0 |
+| Opcode | 0 |
+| RD | 1 |
+| Question Count | 1 |
+| Answer Count | 0 |
+| Authority Count | 0 |
+| Additional Count | 1 |
+
+The additional record is an EDNS OPT pseudo-record.
+
+### Verified Successful Response Headers
+
+Frames 3 and 4 contain:
+
+| Field | Value |
+|---|---|
+| Header Flags | 0x8180 |
+| QR | 1 |
+| Opcode | 0 |
+| AA | 0 |
+| TC | 0 |
+| RD | 1 |
+| RA | 1 |
+| RCODE | 0 — NOERROR |
+| Question Count | 1 |
+| Answer Count | 2 |
+| Authority Count | 0 |
+| Additional Count | 1 |
+
+### Recursion Desired
+
+The RD flag indicates that the client requests recursive DNS resolution.
+
+### Recursion Available
+
+The RA flag indicates that the responding resolver supports recursion.
+
+It does not independently establish whether the resolver contacted authoritative servers or answered from its cache.
+
+### Authoritative Answer
+
+The AA flag is not set in either successful response.
+
+The responses are not identified as authoritative answers.
+
+### Truncation
+
+The TC flag is not set in either successful response.
+
+The supplied responses were not marked as truncated.
+
+### Response Code
+
+Both successful responses contain response code 0, corresponding to NOERROR.
+
+The two answer records in each response establish that the requested address records were returned.
+
+NOERROR alone does not always guarantee that a response contains answer records.
+
+---
+
+## 15. DNS Response Codes and Failure Interpretation
+
+### Common DNS Response Codes
+
+| Code | Name | Meaning |
+|---|---|---|
+| 0 | NOERROR | No DNS protocol error |
+| 1 | FORMERR | Format Error |
+| 2 | SERVFAIL | Server Failure |
+| 3 | NXDOMAIN | Nonexistent Domain |
+| 4 | NOTIMP | Not Implemented |
+| 5 | REFUSED | Query Refused |
+
+### Observed Failure Condition
+
+The failed capture contains no DNS response messages.
+
+Therefore, no DNS response code was received in the captured DNS exchanges.
+
+The failure must not be classified as NXDOMAIN, SERVFAIL, or REFUSED based on the available packets.
+
+### Observed Successful Condition
+
+Both successful DNS responses contain:
+
+    RCODE: 0 — NOERROR
+
+Each response also contains two address answer records.
+
+### Diagnostic Distinction
+
+| Condition | Interpretation |
+|---|---|
+| No DNS response | No application-layer response observed |
+| NXDOMAIN | DNS response indicates nonexistent domain |
+| SERVFAIL | DNS response indicates server processing failure |
+| REFUSED | DNS response indicates query refusal |
+| TCP RST | Transport-layer rejection or reset |
+| NOERROR with answers | Successful DNS response containing answers |
+
+A TCP reset is not equivalent to the DNS REFUSED response code.
+
+The two events occur at different protocol layers.
+
+---
+
+## 16. EDNS Analysis
+
+EDNS stands for Extension Mechanisms for DNS.
+
+EDNS extends traditional DNS functionality through the use of an OPT pseudo-resource record.
+
+### Verified EDNS Presence
+
+| Capture | Message | OPT Record |
+|---|---|---|
+| Failure | UDP DNS Queries | Not present |
+| Success | DNS Queries | Present |
+| Success | DNS Responses | Present |
+
+### Advertised UDP Payload Sizes
+
+| Message | Advertised Size |
+|---|---|
+| Successful A Query | 1,472 bytes |
+| Successful AAAA Query | 1,472 bytes |
+| Successful A Response | 512 bytes |
+| Successful AAAA Response | 512 bytes |
+
+### Verified EDNS Characteristics
+
+The successful capture contains OPT records with:
+
+- EDNS version 0.
+- No extended response error indicated.
+- No additional EDNS option data.
+- The DNSSEC OK flag not set.
+
+### Interpretation
+
+The advertised UDP payload size describes the DNS message-handling capability represented by the OPT record.
+
+It is not the actual size of the captured DNS message.
+
+The presence of an OPT record does not independently establish DNSSEC validation or encrypted DNS communication.
+
+### Evidence Limitation
+
+The failed queries contain no OPT records, while the successful queries and responses contain OPT records.
+
+This is a verified packet-level difference.
+
+The capture does not independently establish that EDNS configuration caused the original DNS resolution failure.
+
+The documented root cause remains the incorrect resolver configuration.
+
+---
+
+## 17. Capture Timing Analysis
+
+### Failure Capture Duration
+
+The interval between the first and last captured packets was:
+
+    77.526442 seconds
+
+This duration includes both UDP DNS queries and TCP connection attempts.
+
+It is not exclusively the duration of a single DNS lookup.
+
+### Successful Capture Timing
+
+| Frame | Relative Time |
+|---|---|
+| 1 — A Query | 0.000000 s |
+| 2 — AAAA Query | 0.000050 s |
+| 3 — A Response | 0.083857 s |
+| 4 — AAAA Response | 0.083857 s |
+
+### Verified Query-Response Intervals
+
+| Transaction | Observed Interval |
+|---|---|
+| A Query to A Response | 83.857 ms |
+| AAAA Query to AAAA Response | 83.807 ms |
+
+### Successful Capture Duration
+
+    0.083857 seconds
+
+    83.857 milliseconds
+
+Both successful response packets have the same recorded timestamp at the capture's available precision.
+
+This does not establish that both responses were generated at precisely the same physical instant.
+
+### Timing Limitations
+
+These measurements represent observed packet intervals at the capture point.
 
 They do not independently establish:
 
-- One-way network latency.
-- Isolated DNS server processing time.
-- Complete application execution time.
-- Overall DNS performance across different capture conditions.
+- Complete application lookup duration.
+- Isolated network latency.
+- Isolated DNS resolver processing time.
+- Internal resolver retry configuration.
+- Long-term DNS service performance.
+- Production DNS availability.
 
-The original repository Markdown included exact packet counts, capture durations, retry intervals, and successful DNS response measurements.
-
-Those values require inspection of the original PCAP files.
-
-No exact packet timing, frame length, or packet count is presented as independently verified in this ticket.
+The exact measurements were established during subsequent portfolio verification.
 
 ---
 
-## 15. Failure and Success Comparison
+## 18. Wireshark Display Filters
 
-| Characteristic | Failed DNS Communication | Successful DNS Communication |
+The following filters provide reusable diagnostic references for analyzing the supplied DNS captures.
+
+Unless explicitly documented in the original source materials, these are supplementary filters rather than filters confirmed to have been executed during the original ticket.
+
+### Display DNS Messages
+
+```wireshark
+dns
+```
+
+Expected DNS message counts:
+
+| Capture | DNS Messages |
+|---|---|
+| Failure | 8 |
+| Success | 4 |
+
+The failure capture also contains 46 TCP packets that are not displayed as DNS application messages.
+
+---
+
+### Display All Traffic Involving Port 53
+
+```wireshark
+udp.port == 53 || tcp.port == 53
+```
+
+Expected packet counts:
+
+| Capture | Packets |
+|---|---|
+| Failure | 54 |
+| Success | 4 |
+
+This filter includes both UDP and TCP traffic involving the DNS service port.
+
+---
+
+### Display UDP DNS Traffic
+
+```wireshark
+udp.port == 53
+```
+
+Expected packet counts:
+
+| Capture | Packets |
+|---|---|
+| Failure | 8 |
+| Success | 4 |
+
+---
+
+### Display TCP Traffic on Port 53
+
+```wireshark
+tcp.port == 53
+```
+
+Expected packet counts:
+
+| Capture | Packets |
+|---|---|
+| Failure | 46 |
+| Success | 0 |
+
+---
+
+### Display DNS Queries
+
+```wireshark
+dns.flags.response == 0
+```
+
+Expected results:
+
+| Capture | Queries |
+|---|---|
+| Failure | 8 |
+| Success | 2 |
+
+---
+
+### Display DNS Responses
+
+```wireshark
+dns.flags.response == 1
+```
+
+Expected results:
+
+| Capture | Responses |
+|---|---|
+| Failure | 0 |
+| Success | 2 |
+
+The original guided troubleshooting document explicitly records zero matching packets for this filter in the failure capture.
+
+---
+
+### Display A Record Queries
+
+```wireshark
+dns.flags.response == 0 && dns.qry.type == 1
+```
+
+Expected results:
+
+| Capture | A Queries |
+|---|---|
+| Failure | 4 |
+| Success | 1 |
+
+---
+
+### Display AAAA Record Queries
+
+```wireshark
+dns.flags.response == 0 && dns.qry.type == 28
+```
+
+Expected results:
+
+| Capture | AAAA Queries |
+|---|---|
+| Failure | 4 |
+| Success | 1 |
+
+---
+
+### Display DNS Messages for example.com
+
+```wireshark
+dns.qry.name == "example.com"
+```
+
+Isolates decoded DNS messages containing the requested domain name.
+
+---
+
+### Display Successful DNS Responses
+
+```wireshark
+dns.flags.response == 1 && dns.flags.rcode == 0
+```
+
+Expected results:
+
+| Capture | NOERROR Responses |
+|---|---|
+| Failure | 0 |
+| Success | 2 |
+
+---
+
+### Display Initial TCP SYN Packets
+
+```wireshark
+tcp.flags.syn == 1 && tcp.flags.ack == 0
+```
+
+Expected results:
+
+| Capture | SYN Packets |
+|---|---|
+| Failure | 41 |
+| Success | 0 |
+
+---
+
+### Display TCP Reset Responses
+
+```wireshark
+tcp.flags.reset == 1
+```
+
+Expected results:
+
+| Capture | Reset Packets |
+|---|---|
+| Failure | 5 |
+| Success | 0 |
+
+---
+
+### Display Traffic Involving the Incorrect Resolver
+
+```wireshark
+ip.addr == 203.0.113.53
+```
+
+Expected result in the failure capture:
+
+    54 packets
+
+---
+
+### Display Traffic Involving the Working Resolver
+
+```wireshark
+ip.addr == 8.8.8.8
+```
+
+Expected result in the successful capture:
+
+    4 packets
+
+---
+
+### Isolate the Successful A Transaction
+
+```wireshark
+dns.id == 0xbcca
+```
+
+Expected result:
+
+    Frames 1 and 3
+
+---
+
+### Isolate the Successful AAAA Transaction
+
+```wireshark
+dns.id == 0x9504
+```
+
+Expected result:
+
+    Frames 2 and 4
+
+---
+
+### Display TCP Retransmission Analysis
+
+```wireshark
+tcp.analysis.retransmission
+```
+
+This filter displays packets classified by Wireshark as TCP retransmissions.
+
+The exact displayed count can depend on protocol analysis settings and capture context.
+
+The supplied raw capture establishes repeated SYN packets within six source-port flows.
+
+The Wireshark retransmission classification was not independently rerun during subsequent raw packet verification.
+
+### Display Filter Scope
+
+The expected results above are based on verified packet fields and decoded DNS message contents.
+
+The supplementary display filters were not independently rerun in Wireshark during subsequent portfolio verification.
+
+---
+
+## 19. Failure Versus Successful DNS Communication
+
+### Failure Condition
+
+```text
+Server02
+10.0.2.15
+
+    UDP DNS A query
+    UDP DNS AAAA query
+    Repeated UDP queries
+
+    No DNS responses observed
+```
+
+Additional TCP communication:
+
+```text
+    TCP SYN
+    Repeated TCP SYN packets
+
+    Some attempts receive RST/ACK
+
+    No successful TCP handshake
+    No established DNS-over-TCP session
+```
+
+### Successful Condition
+
+```text
+Server02
+10.0.2.15
+
+    A query
+    AAAA query
+
+    A response
+    AAAA response
+
+    DNS resolution successful
+```
+
+### Complete Comparison
+
+| Attribute | Failure | Success |
 |---|---|---|
-| Affected Device | Server02 | Server02 |
-| Client IPv4 Address | 10.0.2.15 | 10.0.2.15 |
-| Resolver Configuration | Incorrect | Working configuration restored |
-| Incorrect Resolver Address | 203.0.113.53 | No longer the documented active incorrect resolver |
-| A Queries | Observed | Observed |
-| AAAA Queries | Observed | Observed |
-| Repeated DNS Queries | Observed | Exact retry behavior not established |
-| Corresponding DNS Responses | Not observed | Observed |
-| A Record Answers | Not received in documented failed exchange | Returned |
-| AAAA Query-Response Exchange | Unsuccessful | Successful |
+| Resolver | 203.0.113.53 | 8.8.8.8 |
+| Total Packets | 54 | 4 |
+| UDP DNS Queries | 8 | 2 |
+| UDP DNS Responses | 0 | 2 |
+| TCP SYN Packets | 41 | 0 |
+| TCP RST/ACK Packets | 5 | 0 |
+| Successful TCP Handshake | None | Not applicable |
+| A Answer Records | 0 | 2 |
+| AAAA Answer Records | 0 | 2 |
+| DNS Response Code | None received | NOERROR |
+| EDNS OPT Records | Not present | Present |
 | Hostname Resolution | Failed | Successful |
 
-The comparison demonstrates the difference between unanswered DNS queries directed toward an incorrect resolver and successful DNS communication after restoring the working configuration.
-
-Exact packet counts, transport-specific inventories, resolver response intervals, and additional packet measurements require raw PCAP verification.
+The successful capture demonstrates restored DNS query-response communication after the incorrect resolver configuration was corrected.
 
 ---
 
-## 16. Wireshark Display Filters
+## 20. Security Considerations
 
-### Documented Executed Filter
+### DNS Availability
 
-The original guided troubleshooting document explicitly records the following filter:
+DNS is a critical infrastructure service.
 
-| Display Filter | Purpose |
-|---|---|
-| `dns.flags.response == 1` | Display decoded DNS response messages |
+Incorrect resolver configuration can prevent hostname-based access even when basic network connectivity remains operational.
 
-### Documented Result
+Affected services may include:
 
-The filter returned zero matching packets in the failed capture.
+- Web applications.
+- Remote administration.
+- Software repositories.
+- Authentication infrastructure.
+- Monitoring platforms.
+- Internal and external application services.
 
----
+These are general examples of potential operational impact.
 
-### Supplementary DNS Analysis Filters
+The documented ticket establishes a controlled hostname-resolution failure, not an outage affecting all listed services.
 
-| Display Filter | Purpose |
-|---|---|
-| `dns` | Display decoded DNS traffic |
-| `dns.flags.response == 0` | Display DNS queries |
-| `dns.flags.response == 0 && dns.qry.type == 1` | Display A record queries |
-| `dns.flags.response == 0 && dns.qry.type == 28` | Display AAAA record queries |
-| `dns.qry.name == "example.com"` | Display DNS messages containing the specified query name |
-| `udp.port == 53` | Display UDP traffic involving port 53 |
-| `tcp.port == 53` | Display TCP traffic involving port 53 |
-| `tcp.port == 53 && tcp.flags.syn == 1 && tcp.flags.ack == 0` | Display TCP/53 SYN packets without ACK |
-| `tcp.port == 53 && tcp.flags.reset == 1` | Display TCP/53 reset packets |
-| `tcp.port == 53 && tcp.analysis.retransmission` | Display TCP/53 packets classified as retransmissions |
-| `ip.addr == 203.0.113.53` | Display traffic involving the documented incorrect resolver |
-| `dns.flags.response == 1 && dns.flags.rcode == 0` | Display DNS responses reporting NOERROR |
-| `dns.flags.response == 1 && dns.flags.rcode != 0` | Display DNS responses reporting nonzero response codes |
-| `dns && ip.addr == 10.0.2.15` | Display decoded DNS traffic involving Server02 |
-| `dns.qry.name == "example.com" && dns.qry.type == 1` | Display DNS messages associated with A questions for example.com |
-| `dns.qry.name == "example.com" && dns.qry.type == 28` | Display DNS messages associated with AAAA questions for example.com |
+### DNS Confidentiality
 
-These sixteen supplementary filters provide reusable DNS and transport-layer analysis references.
+Conventional unencrypted DNS exposes information such as:
 
-Together with the explicitly documented response filter, this section contains seventeen display filters.
-
-The supplementary filters are not presented as additional filters confirmed to have been executed during the original guided exercise.
-
-Wireshark-generated TCP analysis fields depend on protocol dissection and available capture context.
-
-The retransmission classification is not an actual TCP header flag.
-
-Display filters change which recorded packets are displayed without modifying the original capture.
-
----
-
-## 17. Supplementary Linux Diagnostic Commands
-
-The following commands provide additional diagnostic options for similar DNS resolution incidents.
-
-| Diagnostic Command | Purpose |
-|---|---|
-| `ip addr show enp0s3` | Verify IP addressing on the affected interface |
-| `ip route show` | Inspect the routing table |
-| `ip route get 203.0.113.53` | Inspect the selected route toward the documented incorrect resolver |
-| `resolvectl status` | Inspect active DNS resolver configuration |
-| `resolvectl query --type=A example.com` | Request A record resolution |
-| `resolvectl query --type=AAAA example.com` | Request AAAA record resolution |
-| `resolvectl statistics` | Inspect resolver statistics |
-| `sudo tcpdump -i enp0s3 -nn 'udp port 53 or tcp port 53'` | Capture conventional UDP and TCP DNS traffic |
-
-These eight commands provide complementary host-level and packet-level diagnostic references.
-
-The `resolvectl status` command was explicitly executed during the original investigation.
-
-The remaining seven commands are supplementary references and are not attributed to the original guided exercise.
-
-A route lookup toward a resolver establishes the selected local routing path.
-
-It does not independently establish that the destination resolver is reachable or operational.
-
----
-
-## 18. Post-Resolution Verification
-
-| Verification Item | Documented Result |
-|---|---|
-| Basic IPv4 Connectivity | Operational |
-| Local NAT Gateway Reachability | Successful |
-| Incorrect DNS Resolver Identification | Confirmed |
-| Failed DNS Query Analysis | Completed |
-| Absence of Matching DNS Responses in Failed Capture | Documented |
-| Runtime DNS Configuration Restoration | Completed |
-| Resolver Cache Flush | Completed |
-| Subsequent DNS Lookup | Successful |
-| A Query-Response Exchange | Verified in source documentation |
-| AAAA Query-Response Exchange | Verified in source documentation |
-| Returned IPv4 Address Records | Documented |
-| DNS Resolution | Restored |
-
-The combined host-level diagnostics and documented packet observations establish that DNS resolution was restored following the corrective configuration changes.
-
-The original guided troubleshooting document confirms the successful technical outcome.
-
-Exact packet-specific measurements, individual IPv6 answer values, and supplementary TCP/53 observations remain subject to original PCAP verification.
-
----
-
-## 19. Supplementary Security Considerations
-
-### Confidentiality
-
-Traditional DNS communication over UDP or TCP port 53 does not inherently provide transport encryption.
-
-Unencrypted DNS messages may expose:
-
-- Requested domain names.
+- Queried domain names.
+- Requested record types.
 - Resolver addresses.
-- Query types.
-- Returned resource records.
-- DNS transaction information.
+- Transaction identifiers.
+- Returned address records.
 
-The documented query name in this exercise was example.com, a domain reserved for illustrative examples.
+The supplied captures contain conventional DNS messages rather than encrypted DNS-over-HTTPS or DNS-over-TLS exchanges.
 
-The original PCAP files require separate inspection before determining whether additional sensitive information is present.
+No unauthorized interception or compromise is established by the controlled exercise.
 
-No claim is made that all captured traffic has been independently verified as free of credentials or sensitive information.
+### DNS Integrity
 
----
+Incorrect or unauthorized resolver configuration can create security risks.
 
-### Integrity
+Potential risks in other environments include:
 
-Incorrect or unauthorized DNS resolver configuration can affect the integrity of name resolution.
+- Redirected DNS communication.
+- Incorrect hostname resolution.
+- Unauthorized resolver use.
+- Manipulated DNS answers.
 
-A malicious resolver could potentially return misleading resource records or redirect clients toward unintended destinations.
+This ticket establishes an incorrect resolver configuration.
 
-The documented exercise involved an incorrect and non-responsive DNS resolver.
+It does not establish DNS poisoning, DNS hijacking, malicious redirection, or an attacker-controlled resolver.
 
-No DNS poisoning, malicious redirection, or unauthorized configuration change is established by the original guided troubleshooting documentation.
+### Evidence Preservation
 
-Original packet captures should be preserved as evidence.
+Both original supplied PCAPs were preserved without modification.
 
-Any sanitized or recreated publication artifact should be clearly identified and must not be represented as an unchanged original capture.
+Their corresponding copies in the corrected master archive remain byte-identical.
 
-The binary integrity and preservation status of the original PCAP files have not been independently established during the current documentation review.
+Technical evidence verification and public publication suitability are separate considerations.
 
----
-
-### Availability
-
-The incorrect DNS resolver configuration prevented successful hostname resolution despite continued basic IP connectivity.
-
-This represented a controlled availability failure affecting applications and services that depend on DNS.
-
-Restoring the working DNS resolver configuration resolved the documented availability problem.
-
-Successful DNS query-response exchanges provided supporting verification.
+Final publication should follow the portfolio's evidence confidentiality review.
 
 ---
 
-### Recommended Improvements
+## 21. Key Technical Terminology
 
-In managed environments, DNS configuration should be validated against approved resolver settings.
+| Term | Full Meaning |
+|---|---|
+| DNS | Domain Name System |
+| IP | Internet Protocol |
+| IPv4 | Internet Protocol Version 4 |
+| IPv6 | Internet Protocol Version 6 |
+| ICMP | Internet Control Message Protocol |
+| UDP | User Datagram Protocol |
+| TCP | Transmission Control Protocol |
+| NAT | Network Address Translation |
+| TTL | Time to Live |
+| EDNS | Extension Mechanisms for DNS |
+| OPT | DNS Option Pseudo-Record |
+| QR | Query/Response |
+| RD | Recursion Desired |
+| RA | Recursion Available |
+| RCODE | Response Code |
+| SYN | Synchronize |
+| ACK | Acknowledgment |
+| RST | Reset |
+| PCAP | Packet Capture |
+| NOC | Network Operations Center |
 
-Troubleshooting should distinguish between:
+### DNS
 
-- Incorrect DNS resolver configuration.
-- Unreachable DNS services.
-- Host-based or network-based filtering.
-- Unanswered DNS queries.
-- Transport-layer connection failures.
-- Explicit DNS error responses.
-- Unexpected or incorrect DNS answers.
-- Local resolver cache behavior.
-- Runtime and persistent configuration differences.
+DNS is a distributed naming system that allows applications to obtain information associated with domain names.
 
-These recommendations are supplementary security and troubleshooting considerations.
+A common use is resolving hostnames to IPv4 and IPv6 addresses.
 
-They are not presented as additional actions performed during the original guided exercise.
+### DNS Resolver
 
-The original packet captures and screenshots require confidentiality, integrity, and publication suitability review before public release.
+A resolver processes DNS requests and obtains the information needed to answer them.
+
+A recursive resolver may answer from its cache or obtain information from other DNS servers.
+
+### systemd-resolved
+
+A Linux system service that provides DNS resolution and related name-resolution functionality.
+
+### resolvectl
+
+A command-line utility used to inspect and manage systemd-resolved functionality.
+
+It was used during this ticket to identify the incorrect resolver configuration and restore the working runtime settings.
+
+### A Record
+
+A DNS resource record containing an IPv4 address.
+
+### AAAA Record
+
+A DNS resource record containing an IPv6 address.
+
+### UDP
+
+A connectionless transport protocol commonly used for DNS queries and responses.
+
+UDP does not establish a TCP-style three-way handshake.
+
+### TCP
+
+A connection-oriented transport protocol that provides reliable byte-stream communication.
+
+DNS can use TCP as well as UDP.
+
+### DNS Cache
+
+Stored DNS information that can be reused for subsequent lookups.
+
+Flushing the local cache helps ensure that subsequent verification is not satisfied exclusively by previously cached local results.
+
+### NAT
+
+Network Address Translation allows traffic to be translated between network addressing contexts.
+
+Server02 used its VirtualBox NAT interface for the DNS communication examined in this ticket.
+
+### tcpdump
+
+A command-line network packet capture and analysis utility.
+
+It was used to capture DNS-related traffic on Server02.
+
+### Wireshark
+
+A graphical network protocol analyzer.
+
+It was used to inspect DNS queries, missing responses, and successful query-response exchanges.
 
 ---
 
-## 20. Key Troubleshooting Findings
+## 22. Key Troubleshooting Findings
 
-- Successful local IP connectivity does not independently establish external Internet connectivity or DNS functionality.
-- Hostname resolution failures should be distinguished from general network connectivity failures.
-- DNS resolver configuration is an important early diagnostic checkpoint.
-- DNS queries can be transmitted successfully without receiving corresponding responses.
-- Repeated unanswered DNS queries differ from explicit DNS error responses.
-- A and AAAA records can both be requested using IPv4 or IPv6 transport.
-- Successful AAAA resolution does not independently establish IPv6 destination reachability.
-- DNS can use both UDP and TCP port 53.
-- TCP reset responses are not DNS application-layer responses.
-- DNS transaction identifiers should be correlated with endpoint information and query details.
-- A NOERROR response does not independently establish that the requested address records were returned.
-- Runtime resolver configuration restoration differs from persistent network configuration modification.
-- Clearing resolver caches does not independently correct an incorrect resolver configuration.
-- Post-resolution packet analysis provides supporting evidence of restored DNS communication.
-- Incorrect DNS configuration can affect service availability and potentially name-resolution integrity.
+- Successful IP connectivity does not independently establish successful DNS resolution.
+- Testing an IP address directly helps isolate name-resolution dependencies.
+- A hostname-resolution error does not independently establish that the destination host is unreachable.
+- Active resolver configuration should be inspected during DNS troubleshooting.
+- Routing should be verified before attributing missing DNS responses to the resolver.
+- Packet capture helps determine whether DNS queries are transmitted and responses are received.
+- Repeated DNS queries can indicate unsuccessful resolution attempts.
+- An unanswered DNS query is different from a returned DNS error response.
+- TCP resets are not DNS application-layer responses.
+- Conventional DNS can use both UDP and TCP port 53.
+- A Wireshark display filter does not represent the complete underlying capture.
+- Repeated TCP SYN packets do not necessarily represent separate connections.
+- DNS transaction identifiers should be correlated with endpoints, ports, and record types.
+- A records return IPv4 addresses.
+- AAAA records return IPv6 addresses.
+- A and AAAA queries can both travel over IPv4.
+- Successful AAAA resolution does not independently establish IPv6 connectivity.
+- DNS record TTL differs from IPv4 packet TTL.
+- EDNS advertised payload size differs from actual DNS message size.
+- Restoring resolver configuration and flushing local DNS caches serve different purposes.
+- Successful query-response exchanges provide packet-level verification of restored DNS communication.
+- Original evidence should be preserved without unsupported modifications.
 - Packet-level conclusions should remain within the scope of the available evidence.
 
 ---
 
-## 21. Skills Demonstrated
+## 23. Recommended Troubleshooting Methodology
 
-- Structured network troubleshooting.
-- Basic IPv4 connectivity verification.
-- IP connectivity and hostname resolution failure isolation.
-- Linux DNS resolver configuration inspection.
-- systemd-resolved diagnostics.
-- resolvectl configuration management.
-- Incorrect DNS resolver identification.
-- tcpdump packet capture.
-- Wireshark packet analysis.
-- DNS query and response identification.
-- Repeated DNS query recognition.
-- DNS A and AAAA record interpretation.
-- DNS response flag filtering.
-- DNS response absence analysis.
-- Runtime DNS configuration restoration.
-- Resolver cache management.
-- Post-resolution DNS verification.
-- Evidence-based root-cause identification.
-- Controlled corrective configuration changes.
-- Structured troubleshooting ticket documentation.
+The following methodology provides a reusable approach for investigating DNS resolution failures.
 
-### Supplementary Technical Analysis Topics
+It is a supplementary diagnostic reference rather than a claim that every listed command was executed during the original guided ticket.
 
-The ticket also includes supporting technical references covering:
+### Step 1 — Verify Endpoint Configuration
 
-- UDP and TCP port 53 communication.
-- TCP connection establishment and reset behavior.
-- TCP sequence and acknowledgment principles.
-- DNS transaction correlation.
-- DNS response codes and header fields.
-- DNS record TTL interpretation.
-- EDNS capabilities.
-- Packet timing interpretation.
-- DNS confidentiality, integrity, and availability considerations.
+```bash
+ip addr show
+```
 
-These supplementary topics are distinguished from practical packet-specific observations established by the original guided troubleshooting documentation.
+Confirm the relevant IP addresses and subnet configuration.
+
+### Step 2 — Verify Interface State
+
+```bash
+ip link show
+```
+
+Confirm that the relevant network interfaces are operational.
+
+### Step 3 — Verify Basic IP Connectivity
+
+```bash
+ping -c 2 10.0.2.2
+```
+
+Test local gateway reachability without relying on DNS.
+
+### Step 4 — Test Hostname Resolution
+
+```bash
+resolvectl query example.com
+```
+
+Determine whether the system can resolve the requested hostname.
+
+### Step 5 — Inspect Active DNS Configuration
+
+```bash
+resolvectl status
+```
+
+Identify the active resolver configuration and affected interface.
+
+### Step 6 — Verify Routing
+
+```bash
+ip route show
+```
+
+Inspect the routing table.
+
+```bash
+ip route get 8.8.8.8
+```
+
+Inspect the selected path toward the intended resolver.
+
+### Step 7 — Capture DNS Traffic
+
+```bash
+sudo tcpdump -nni enp0s3 'port 53'
+```
+
+Determine whether DNS-related traffic is transmitted and whether responses return.
+
+### Step 8 — Analyze Packet Behavior
+
+Inspect:
+
+- DNS queries.
+- DNS responses.
+- Transaction identifiers.
+- Record types.
+- Response codes.
+- TCP connection attempts.
+- TCP reset responses.
+- Repeated query behavior.
+
+### Step 9 — Correct the Identified Configuration
+
+Apply an authorized correction appropriate to the underlying cause.
+
+For the runtime resolver override documented in this ticket:
+
+```bash
+sudo resolvectl revert enp0s3
+```
+
+This command should not be treated as a universal fix for every DNS problem.
+
+### Step 10 — Clear Local DNS Caches When Appropriate
+
+```bash
+sudo resolvectl flush-caches
+```
+
+Reduce reliance on previously cached local results during verification.
+
+### Step 11 — Verify DNS Record Resolution
+
+```bash
+resolvectl query -t A example.com
+```
+
+```bash
+resolvectl query -t AAAA example.com
+```
+
+Verify the requested address record types.
+
+### Step 12 — Correlate Verification Evidence
+
+Confirm that the restored resolver configuration and successful packet exchanges support the documented resolution.
+
+### Step 13 — Document the Ticket
+
+Record:
+
+- Initial symptoms.
+- Diagnostic commands.
+- Observed results.
+- Identified root cause.
+- Corrective changes.
+- Verification results.
+- Supporting packet evidence.
+- Remaining limitations.
 
 ---
 
-## 22. Portfolio Evidence
+## 24. Technical Interview Review
 
-| Evidence | Description |
+### How Would You Explain This Ticket During an Interview?
+
+I investigated a DNS resolution failure affecting an Ubuntu Server virtual machine.
+
+The server could successfully communicate with its NAT gateway using an IP address, but attempts to resolve example.com resulted in a temporary failure in name resolution.
+
+I verified basic IP connectivity first to distinguish a DNS problem from a general network outage.
+
+I then inspected the active resolver configuration using resolvectl status and identified 203.0.113.53 as the incorrectly configured DNS resolver.
+
+After confirming that routing was operational, I captured DNS-related traffic on the NAT interface using tcpdump and analyzed the capture in Wireshark.
+
+Wireshark showed repeated A and AAAA queries without corresponding DNS responses.
+
+I restored the normal runtime resolver configuration using resolvectl revert and cleared the local DNS caches using resolvectl flush-caches.
+
+A subsequent DNS lookup succeeded.
+
+The successful capture showed corresponding A and AAAA queries and responses from 8.8.8.8.
+
+Subsequent portfolio verification established that the failed capture contained 54 packets, including eight UDP DNS queries, 41 TCP SYN packets, and five TCP reset responses.
+
+The TCP resets were transport-layer responses rather than DNS answers.
+
+The successful capture contained four packets and returned two IPv4 and two IPv6 address records.
+
+The most important lesson was that successful IP connectivity does not prove DNS is working, and that packet analysis should distinguish transport-layer behavior from application-layer responses.
+
+---
+
+### Why Did You Ping the NAT Gateway First?
+
+I wanted to establish basic IPv4 connectivity without depending on DNS resolution.
+
+The successful gateway test helped narrow the investigation toward hostname resolution.
+
+It did not independently establish complete external network connectivity.
+
+### Why Did You Ping example.com?
+
+The hostname-based test required DNS resolution.
+
+The temporary failure in name resolution indicated that the system could not obtain the address needed to attempt the communication.
+
+### Why Did You Use resolvectl status?
+
+I needed to inspect the active DNS resolver configuration.
+
+The command identified 203.0.113.53 as the incorrectly configured resolver.
+
+### What Was Wrong With 203.0.113.53?
+
+The address belongs to TEST-NET-3, a network reserved for documentation and examples.
+
+It was inappropriate for the intended external DNS resolution in this controlled lab.
+
+### Why Did You Verify Routing?
+
+An incorrect route can also prevent DNS communication.
+
+Checking routing helped distinguish the resolver configuration problem from a general network-path failure.
+
+### Why Did You Capture Traffic on enp0s3?
+
+It was Server02's NAT interface associated with external DNS communication.
+
+Capturing on that interface allowed the DNS queries directed toward the configured resolver to be examined.
+
+### Why Did You Use tcpdump and Wireshark?
+
+tcpdump provided packet capture capability directly on the Linux server.
+
+Wireshark provided protocol analysis, display filtering, and detailed inspection of DNS messages and TCP behavior.
+
+### What Was the Root Cause?
+
+The server was configured to use an incorrect DNS resolver.
+
+DNS queries sent toward that resolver did not receive corresponding DNS application-layer responses.
+
+### Does an Unanswered DNS Query Always Mean the Resolver Is Misconfigured?
+
+No.
+
+Unanswered queries can also result from filtering, packet loss, routing problems, or resolver unavailability.
+
+I correlated the packet behavior with the active resolver configuration and successful recovery after correcting that configuration.
+
+### Why Did Wireshark Display Eight DNS Packets When the Capture Contained 54?
+
+The DNS display filter showed the eight UDP DNS queries.
+
+The remaining 46 packets consisted of TCP connection attempts and reset responses.
+
+Display filters change the visible packet subset rather than the contents of the underlying capture.
+
+### How Many TCP Connection Attempts Were Observed?
+
+The failure capture contained 41 SYN packets across six distinct client source-port flows.
+
+The repeated SYN packets should not be interpreted as 41 separate connections.
+
+### Were There Any Responses in the Failure Capture?
+
+There were five TCP RST/ACK responses.
+
+However, there were no DNS application-layer responses.
+
+The distinction is important because TCP resets do not provide DNS answers.
+
+### Does a TCP Reset Prove That the DNS Server Generated It?
+
+No.
+
+The apparent source IP address does not independently identify the device that generated the reset.
+
+An endpoint or intermediary may generate a rejection response.
+
+### Why Does DNS Use Both TCP and UDP?
+
+UDP is commonly used for conventional DNS queries and responses.
+
+TCP supports reliable stream-based DNS communication and may be used for larger responses, retries, zone transfers, and other protocol requirements.
+
+The specific reason for the TCP attempts in this failure capture was not independently established.
+
+### Was TCP Used Because a UDP DNS Response Was Truncated?
+
+That was not established.
+
+No truncated UDP DNS response was present in the failure capture.
+
+I would not attribute the TCP attempts specifically to UDP truncation without supporting evidence.
+
+### Why Did You Use resolvectl revert?
+
+The command removed the applicable runtime resolver overrides associated with enp0s3.
+
+This allowed the interface to return to its normal working resolver configuration.
+
+### Did You Manually Configure 8.8.8.8?
+
+The documented repair restored the normal resolver configuration using resolvectl revert.
+
+The successful capture established that subsequent DNS communication used 8.8.8.8.
+
+A manual configuration of that address during the repair was not documented.
+
+### Why Did You Flush the DNS Cache?
+
+I wanted subsequent verification to obtain DNS information without relying exclusively on previously cached local results.
+
+Flushing the cache was a separate step from correcting the resolver configuration.
+
+### What Is the Difference Between A and AAAA Records?
+
+An A record returns an IPv4 address.
+
+An AAAA record returns an IPv6 address.
+
+### Does a Successful AAAA Response Prove IPv6 Connectivity?
+
+No.
+
+An AAAA query can be transported over IPv4.
+
+The successful capture used IPv4 and UDP for both record types.
+
+IPv6 reachability would require separate verification.
+
+### What Is a DNS Transaction ID?
+
+It is a DNS header field used to help associate a response with its corresponding query.
+
+It should be interpreted together with the communication endpoints, ports, requested record type, and transaction context.
+
+### What Does NOERROR Mean?
+
+NOERROR is DNS response code 0.
+
+It indicates that no DNS protocol error was reported.
+
+In this capture, both successful responses also contained two answer records.
+
+### What Is the Difference Between NXDOMAIN and No DNS Response?
+
+NXDOMAIN is an explicit DNS response indicating that the requested domain name does not exist.
+
+No DNS response means that no application-layer response was observed.
+
+The failed capture did not establish an NXDOMAIN response.
+
+### What Is DNS TTL?
+
+DNS Time to Live indicates how long a resource record may be cached before it should be refreshed.
+
+It differs from the TTL field in an IPv4 packet header.
+
+### What Is EDNS?
+
+EDNS extends traditional DNS functionality through an OPT pseudo-record.
+
+Among other capabilities, it allows DNS messages to advertise supported UDP payload sizes.
+
+### Did EDNS Cause the Failure?
+
+That was not established.
+
+The failed queries lacked OPT records, while the successful messages contained them.
+
+The documented root cause remained the incorrect resolver configuration.
+
+### How Did You Verify That the Resolution Worked?
+
+I confirmed successful hostname resolution and analyzed the second packet capture.
+
+The capture contained corresponding A and AAAA query-response pairs from the working resolver.
+
+Both responses reported NOERROR and returned address records.
+
+### How Long Did the Successful Capture Last?
+
+The observed interval between the first and last captured packets was 83.857 milliseconds.
+
+This represents capture timing rather than isolated network latency or complete application execution time.
+
+### Why Is This Ticket Relevant to NOC Work?
+
+DNS failures can affect many services even when the underlying network remains operational.
+
+This ticket demonstrates how to distinguish basic connectivity, routing, resolver configuration, transport-layer behavior, and DNS application communication.
+
+### Why Is This Ticket Relevant to Technical Support?
+
+It demonstrates structured troubleshooting, appropriate command selection, configuration inspection, root-cause isolation, and evidence-based verification.
+
+### Why Is This Ticket Relevant to Security Operations?
+
+Incorrect resolver configuration can affect availability and potentially create confidentiality or integrity risks.
+
+This ticket demonstrates DNS traffic analysis, configuration verification, and the importance of avoiding unsupported security conclusions.
+
+---
+
+## 25. Skills Demonstrated
+
+### Network Troubleshooting
+
+- IPv4 connectivity verification.
+- Gateway reachability testing.
+- Routing verification.
+- Hostname-resolution troubleshooting.
+- Network versus application-layer isolation.
+- UDP and TCP communication analysis.
+- DNS service availability troubleshooting.
+
+### Linux Administration
+
+- systemd-resolved configuration inspection.
+- resolvectl status interpretation.
+- Runtime resolver configuration restoration.
+- Local DNS cache management.
+- Network interface identification.
+- Linux packet capture.
+
+### DNS Protocol Analysis
+
+- A and AAAA record identification.
+- DNS query and response analysis.
+- DNS response-code interpretation.
+- Repeated query recognition.
+- DNS transaction correlation.
+- DNS resolver communication verification.
+
+### Packet Analysis
+
+- tcpdump packet capture.
+- Wireshark display filtering.
+- UDP DNS message inspection.
+- TCP SYN analysis.
+- TCP reset interpretation.
+- Packet-level verification of DNS recovery.
+
+### Subsequent Portfolio Evidence Verification
+
+- Direct raw PCAP inspection.
+- Complete packet-count reconciliation.
+- UDP and TCP protocol distribution analysis.
+- TCP source-port flow analysis.
+- TCP sequence and acknowledgment verification.
+- DNS transaction identifier verification.
+- DNS answer record verification.
+- DNS TTL verification.
+- EDNS OPT record inspection.
+- Capture timing verification.
+- Original packet capture preservation.
+
+These subsequent evidence-verification activities are distinguished from the original guided troubleshooting exercise.
+
+### IT Operations and Security
+
+- Evidence-based root-cause analysis.
+- Configuration troubleshooting.
+- DNS availability analysis.
+- Controlled corrective changes.
+- Post-resolution verification.
+- Structured troubleshooting ticket documentation.
+- Evidence confidentiality and integrity awareness.
+
+---
+
+## 26. Portfolio Evidence
+
+The original guided portfolio evidence document contains two numbered screenshots associated with this ticket.
+
+### Screenshot #3 — DNS Query Failure Analysis
+
+This exhibit shows:
+
+- Server02 using source IPv4 address 10.0.2.15.
+- DNS queries directed toward 203.0.113.53.
+- Repeated A and AAAA queries for example.com.
+- No corresponding DNS responses in the displayed interval.
+
+### Corrected Evidence Attribution
+
+The DNS display filter shows eight UDP DNS queries.
+
+The complete raw capture contains:
+
+| Packet Category | Count |
 |---|---|
-| Screenshot #3 | DNS Query Failure Analysis |
-| Screenshot #4 | Successful DNS Resolution Verification |
-| `Scenario_02_DNS_Resolution_Failure.pcap` | Failed DNS communication |
-| `Scenario_02_DNS_Resolution_Success.pcap` | Successful A and AAAA query-response exchanges |
+| UDP DNS Queries | 8 |
+| TCP SYN Packets | 41 |
+| TCP RST/ACK Packets | 5 |
+| Total Packets | 54 |
 
-The screenshot descriptions and numbering follow the original guided troubleshooting documentation.
+The screenshot does not display the complete TCP packet sequence.
 
-The PCAP filenames follow the existing repository documentation.
+The TCP resets are not DNS answers.
+
+The screenshot and raw capture together support the documented unsuccessful DNS communication.
+
+### Screenshot #4 — Successful DNS Resolution Verification
+
+This exhibit shows:
+
+- DNS communication with 8.8.8.8.
+- Successful A and AAAA query-response pairs.
+- Valid IPv4 address answers.
+- No DNS protocol error in the selected A response.
+
+Subsequent raw PCAP verification also establishes:
+
+- Both returned IPv6 address records.
+- All four returned address record TTL values.
+- The DNS transaction identifiers.
+- The UDP source and destination ports.
+- EDNS OPT record characteristics.
+- Exact observed query-response intervals.
+
+### Raw Evidence Files
+
+    Scenario_02_DNS_Resolution_Failure(1).pcap
+
+    Scenario_02_DNS_Resolution_Success(1).pcap
+
+### Evidence Summary
+
+| Evidence | Supported Observation |
+|---|---|
+| Guided Incident Documentation | Troubleshooting and resolution sequence |
+| Screenshot #3 | Failed DNS query behavior |
+| Screenshot #4 | Successful DNS query-response behavior |
+| Failure PCAP | Complete 54-packet failure sequence |
+| Failure PCAP | Six TCP source-port flows |
+| Failure PCAP | Five TCP reset responses |
+| Success PCAP | Four-packet DNS exchange |
+| Success PCAP | Two IPv4 address answers |
+| Success PCAP | Two IPv6 address answers |
 
 ### Evidence Verification Status
 
 | Evidence Component | Status |
 |---|---|
-| Original Guided Troubleshooting Documentation | Reviewed |
-| Repository Markdown | Reviewed and Updated |
-| Screenshot #3 | Visual verification pending |
-| Screenshot #4 | Visual verification pending |
-| Failed DNS PCAP | Raw packet verification pending |
-| Successful DNS PCAP | Raw packet verification pending |
-| PCAP Confidentiality Review | Pending |
-| PCAP Integrity Verification | Pending |
-| PCAP Publication Suitability | Pending |
+| Original Guided Documentation | Reviewed |
+| Repository Markdown | Reviewed and reconciled |
+| Screenshot #3 | Previously visually reviewed |
+| Screenshot #4 | Previously visually reviewed |
+| Failure PCAP | Available and verified |
+| Success PCAP | Available and verified |
+| Original PCAP Integrity | Preserved |
+| Total Packet Records | 58 — verified |
+| Final Repository Evidence Placement | Pending verification |
 
-No raw PCAP or PCAPNG files were present in the supplied master and repository ZIP archives during the current documentation review.
+The original supplied PCAPs remain available within the corrected master archive.
 
-The existence and contents of the original standalone capture files require separate verification.
-
-The historical supplementary packet analysis remains available in the original repository Markdown for comparison during raw PCAP verification.
-
-Screenshot and PCAP publication remain subject to the separate evidence verification process.
+No unverified GitHub evidence download path is provided.
 
 ---
 
-## 23. Source Documentation
+## 27. Source Documentation
 
-This ticket is based on the original Homelab 2 documentation:
+This ticket is supported by the following corrected Homelab 2 documentation:
 
 - `Wireshark_Guided_Incident_Documentation_FINAL.docx`
+- `Wireshark_Guided_Portfolio_Evidence_FINAL.docx`
 
-The original guided troubleshooting document establishes:
+### Raw Evidence Sources
 
-- The reported DNS resolution failure.
-- Successful basic IP connectivity.
-- The documented NAT gateway connectivity test.
-- The failed hostname resolution test.
-- The active incorrect DNS resolver configuration.
-- The affected capture interface.
-- The repeated A and AAAA queries.
-- The absence of corresponding DNS responses in the failed capture.
-- The documented DNS response display filter.
-- The incorrect resolver root cause.
-- The runtime DNS configuration restoration.
-- The resolver cache flush.
-- The successful subsequent DNS lookup.
-- The successful A and AAAA query-response exchanges.
-- The two documented IPv4 address answers.
-- The successful restoration of DNS functionality.
-- Portfolio screenshot references #3 and #4.
+- `Scenario_02_DNS_Resolution_Failure(1).pcap`
+- `Scenario_02_DNS_Resolution_Success(1).pcap`
 
-Standard protocol explanations, supplementary diagnostic commands, additional display filters, and security recommendations are distinguished from explicitly documented troubleshooting actions and packet observations.
+### Guided Incident Documentation
 
-Exact packet-specific measurements requiring raw PCAP verification are not presented as independently verified evidence.
+The guided incident document establishes:
+
+- The reported hostname-resolution failure.
+- Successful NAT gateway connectivity.
+- The hostname-based ping failure.
+- The incorrect resolver identified by resolvectl.
+- Operational routing.
+- DNS traffic capture on enp0s3.
+- Repeated A and AAAA queries.
+- No corresponding DNS responses.
+- Restoration of normal runtime resolver settings.
+- Local DNS cache flushing.
+- Successful subsequent DNS resolution.
+- Successful A and AAAA query-response exchanges.
+- The returned IPv4 address answers.
+
+### Guided Portfolio Evidence Documentation
+
+The portfolio evidence document establishes:
+
+- Screenshot #3 — DNS Query Failure Analysis.
+- Screenshot #4 — Successful DNS Resolution Verification.
+- The working resolver address of 8.8.8.8.
+- The distinction between the filtered DNS view and complete failure capture.
+- The distinction between TCP reset responses and DNS answers.
+
+### Subsequent Raw PCAP Verification
+
+The supplied captures independently establish:
+
+- The complete 54-packet failure sequence.
+- The complete four-packet successful sequence.
+- UDP and TCP protocol distribution.
+- TCP source-port flows.
+- Raw TCP sequence and acknowledgment values.
+- DNS transaction identifiers.
+- DNS transport ports.
+- DNS header fields.
+- Both IPv4 answer records.
+- Both IPv6 answer records.
+- DNS record TTL values.
+- EDNS OPT record characteristics.
+- Capture durations.
+- Query-response intervals.
+
+General protocol explanations, supplementary diagnostic commands, additional display filters, and interview preparation material are distinguished from explicitly documented troubleshooting actions.
 
 ---
 
-## 24. Related Documentation
+## 28. Related Documentation
 
 - [Guided Linux and Wireshark Troubleshooting](README.md)
 - [Foundational Wireshark Exercises](../foundational-exercises/README.md)
-- [FND-004 — DNS A and AAAA](../foundational-exercises/FND-004-dns-a-aaaa.md)
+- [FND-004 — DNS A and AAAA Records](../foundational-exercises/FND-004-dns-a-aaaa-records.md)
 - [INC-001 — TCP Service Unreachable](INC-001-tcp-service-unreachable.md)
 - [Linux and Wireshark Troubleshooting](../README.md)
 
+### Relationship to FND-004
+
+FND-004 demonstrates foundational DNS query-response analysis involving A and AAAA records.
+
+INC-002 applies those concepts to a guided troubleshooting ticket involving an incorrect resolver configuration and unsuccessful DNS communication.
+
+The foundational exercise used IPv6 transport for its DNS exchanges.
+
+The successful INC-002 capture used IPv4 transport.
+
+Both exercises demonstrate that the requested DNS record type does not independently determine the network-layer protocol used for the DNS exchange.
+
+### Relationship to INC-001
+
+INC-001 demonstrates TCP connection timeout, explicit connection refusal, and successful transport-layer and application-layer communication.
+
+INC-002 applies related transport-layer concepts while distinguishing TCP connection behavior from DNS application-layer responses.
+
+The foundational exercises and guided troubleshooting tickets remain separately classified.
+
 ---
 
-## 25. Final Status
+## 29. Scope and Limitations
 
-**Ticket Status:** Completed — Resolution Verified
+This ticket represents completed guided troubleshooting within a controlled Linux homelab.
 
-**Classification:** Guided Troubleshooting
+It does not represent a production incident or an independently completed troubleshooting ticket.
 
-**Environment:** Controlled Linux Homelab
+### Established by Original Documentation
 
-**Root Cause:** Incorrect DNS resolver configuration
+- Successful NAT gateway reachability.
+- Failed hostname resolution.
+- Incorrect active DNS resolver configuration.
+- Operational routing.
+- DNS traffic capture on enp0s3.
+- Repeated DNS query behavior.
+- Absence of corresponding DNS responses.
+- Restoration of runtime resolver configuration.
+- Local DNS cache flushing.
+- Successful subsequent hostname resolution.
 
-**Basic IPv4 Connectivity:** Operational
+### Established by Supplied Raw PCAPs
 
-**Incorrect DNS Resolver Identification:** Confirmed
+- Fifty-four captured failure packet records.
+- Four captured success packet records.
+- Eight failed UDP DNS queries.
+- Forty-one TCP SYN packets.
+- Six TCP source-port flows.
+- Five TCP RST/ACK responses.
+- No successful TCP handshake in the failure capture.
+- No DNS application-layer responses in the failure capture.
+- Successful A and AAAA query-response pairs.
+- Communication with the working resolver at 8.8.8.8.
+- Two returned IPv4 address records.
+- Two returned IPv6 address records.
+- Verified DNS transaction identifiers.
+- Verified DNS header fields.
+- Verified DNS record TTL values.
+- Verified EDNS OPT record characteristics.
+- Verified capture timing.
 
-**Runtime DNS Configuration Restoration:** Completed
+### Not Independently Established
 
-**Resolver Cache Flush:** Completed
+The available evidence does not independently establish:
 
-**Successful A Query-Response Exchange:** Documented
+- The exact historical routing inspection command.
+- The exact commands used to save the supplied PCAPs.
+- The exact command used to initiate the successful verification lookup.
+- Persistent Netplan or DHCP configuration modifications.
+- Manual configuration of 8.8.8.8 during the repair.
+- The device that generated the TCP reset packets.
+- The exact reason the resolver attempted TCP communication.
+- TCP fallback caused by a truncated UDP DNS response.
+- The internal DNS resolver retry algorithm.
+- EDNS configuration as the underlying cause.
+- Isolated network latency.
+- Isolated resolver processing time.
+- Complete application lookup duration.
+- Independent mathematical validation of every packet checksum.
+- Successful external IPv6 connectivity.
+- DNSSEC validation.
+- Encrypted DNS communication.
+- DNS poisoning or malicious resolver manipulation.
+- Current live resolver configuration.
+- Current DNS records for example.com.
+- Long-term DNS availability.
+- Production DNS service performance.
+- Byte-for-byte equivalence with separately retained historical captures.
 
-**Successful AAAA Query-Response Exchange:** Documented
+The supplied PCAPs were directly inspected during subsequent portfolio verification.
 
-**DNS Resolution Restoration:** Successful
+The original Wireshark exercise was not repeated.
 
-**Technical Outcome:** The incorrect DNS resolver configuration was identified and corrected. The resolver cache was cleared, and successful DNS resolution was verified through subsequent lookup results and documented A and AAAA query-response exchanges.
+Supplementary diagnostic commands, protocol explanations, and interview preparation material do not represent additional completed troubleshooting activities.
 
-This ticket demonstrates structured, evidence-based troubleshooting of DNS resolution failures through Linux resolver diagnostics, packet analysis, corrective configuration changes, and post-resolution verification.
+---
 
-It represents a completed guided homelab troubleshooting exercise rather than an independent or production incident.
+## 30. Final Status
+
+| Category | Status |
+|---|---|
+| Ticket Status | Completed — Resolution Verified |
+| Classification | Guided Troubleshooting |
+| Environment | Controlled Linux Homelab |
+| Root Cause | Incorrect DNS Resolver Configuration |
+| Basic IPv4 Connectivity | Operational |
+| Resolver Configuration Restoration | Completed |
+| Local DNS Cache Flush | Completed |
+| Hostname Resolution | Restored |
+| Failure PCAP | Available and verified |
+| Success PCAP | Available and verified |
+| Original PCAP Integrity | Preserved |
+| Failure Packet Count | 54 — verified |
+| Success Packet Count | 4 — verified |
+| Failed UDP DNS Queries | 8 — verified |
+| Failed TCP SYN Packets | 41 — verified |
+| TCP Reset Responses | 5 — verified |
+| Failed DNS Responses | 0 — verified |
+| Successful DNS Responses | 2 — verified |
+| A Record Answers | 2 — verified |
+| AAAA Record Answers | 2 — verified |
+| Successful DNS Response Code | NOERROR |
+| Repository Evidence Publication | Pending final verification |
+
+### Technical Outcome
+
+The incorrect DNS resolver configuration was identified and corrected.
+
+Basic IPv4 connectivity remained operational throughout the documented failure.
+
+Restoring the normal runtime resolver configuration and clearing the local DNS caches resulted in successful hostname resolution.
+
+The supplied failure capture establishes repeated UDP DNS queries, unsuccessful TCP connection attempts, and the absence of DNS application-layer responses.
+
+The supplied successful capture independently confirms successful A and AAAA query-response exchanges, valid returned address records, and NOERROR response codes.
+
+This ticket demonstrates structured, evidence-based troubleshooting across network connectivity, routing, DNS configuration, transport-layer communication, and application-layer verification.
+
+It represents a completed guided homelab troubleshooting ticket rather than an independent or production incident.
