@@ -50,6 +50,7 @@ The seven foundational packet-analysis exercises are documented separately and a
 | [Foundational Wireshark Exercises](03-linux-and-wireshark-troubleshooting/foundational-exercises/README.md) | Seven completed packet-analysis exercises |
 | [Guided Linux Troubleshooting Tickets](03-linux-and-wireshark-troubleshooting/guided-incidents/README.md) | Six completed guided Linux and Wireshark investigations |
 | [Network Monitoring & NOC Operations](network-monitoring-and-noc-operations/README.md) | Planned monitoring and operational extensions |
+| [Future Homelab Development Roadmap](future-homelab-roadmap/README.md) | Planned technical development, future infrastructure projects, and cross-lab integration |
 
 Each completed project section contains technical documentation, configuration information, troubleshooting procedures, and applicable supporting evidence references.
 
@@ -822,6 +823,50 @@ Planned activities include:
 These activities remain planned and are not represented as completed practical implementations.
 
 See [Network Monitoring & NOC Operations](network-monitoring-and-noc-operations/README.md) for the planned monitoring scope.
+
+---
+
+## Future Homelab Development
+
+The infrastructure, network diagnostics, packet analysis, and structured troubleshooting experience established in this project serve as a foundation for continued hands-on IT infrastructure development.
+
+The future homelabs are designed to expand upon existing technical environments while developing practical skills relevant to Network Operations Center (NOC), technical support, Linux administration, application support, and IT infrastructure roles.
+
+### Remaining Homelab 2 Objectives
+
+- Six independent Cisco Packet Tracer troubleshooting tickets.
+- Six independent Linux and Wireshark troubleshooting tickets.
+- Independent root cause analysis, targeted corrective actions, service verification, and structured technical documentation.
+
+These 12 independent troubleshooting tickets remain deferred and are not included in the completed-ticket count.
+
+### Planned Homelab Expansion
+
+| Lab | Technical Focus | Status |
+|---|---|---|
+| 3 | Windows Server & Active Directory | Next major infrastructure build |
+| 4 | Linux Monitoring, Logs & Incident Response | Planned |
+| 5 | Linux Storage, Backup & Recovery | Planned |
+| 6 | Microsoft Entra ID & Cloud Identity | Planned |
+| 7 | SQL Database & Application Support | Planned |
+| 8 | Linux Web, Applications & Containers | Planned |
+| 9 | Bash/Python Operations Automation | Planned |
+| 10 | Ansible Multi-Server Automation | Planned |
+
+Future projects will reuse existing virtual machines, network configurations, services, and automation scripts where appropriate.
+
+The development methodology emphasizes independent problem-solving, structured troubleshooting, root cause analysis, original-symptom retesting, applicable regression and security checks, and sanitized technical evidence.
+
+### Development Roadmap
+
+- [IT Homelab Development Roadmap](future-homelab-roadmap/README.md)
+- [Detailed Roadmap Document](future-homelab-roadmap/it-homelab-development-roadmap.docx)
+
+The supporting roadmap provides a detailed overview of completed homelab foundations, future technical environments, implementation objectives, cross-lab infrastructure integration, monitoring, automation, and documentation standards.
+
+The roadmap represents an ongoing professional development plan. Planned technologies and implementation objectives are not presented as completed experience.
+
+Future project scope and sequencing may evolve according to technical requirements, available resources, and professional development priorities.
 
 ---
 
