@@ -1,4 +1,3 @@
-
 # Network Infrastructure & Troubleshooting
 
 ## Project Overview
@@ -7,13 +6,54 @@ A hands-on IT infrastructure homelab focused on network deployment, configuratio
 
 The project consists of three complementary technical components:
 
-- **Linux Networking:** Network configuration and service connectivity using Ubuntu Server virtual machines in Oracle VirtualBox.
-- **Cisco Routing and Switching:** Enterprise-style network infrastructure configured within Cisco Packet Tracer.
-- **Linux and Wireshark Troubleshooting:** Network diagnostics, packet-level analysis, and correlation of Linux system information with captured network traffic.
+- **Linux Networking:** Network configuration, service deployment, and connectivity verification using Ubuntu Server virtual machines in Oracle VirtualBox.
+- **Cisco Routing and Switching:** Enterprise-style network infrastructure configured and tested within Cisco Packet Tracer.
+- **Linux and Wireshark Troubleshooting:** Network diagnostics, packet-level analysis, service troubleshooting, and correlation of Linux system information with captured network traffic.
 
-This project demonstrates practical skills relevant to Network Operations Center (NOC), technical support, network administration, and IT infrastructure roles.
+The Linux virtual machines and Cisco Packet Tracer topology operate as separate lab environments.
 
-The homelab emphasizes systematic troubleshooting, root cause identification, corrective action, service restoration, and evidence-based verification.
+This project demonstrates practical skills relevant to Network Operations Center (NOC), technical support, network administration, Linux support, and IT infrastructure roles.
+
+The homelab emphasizes systematic troubleshooting, root cause identification, targeted corrective actions, service restoration, and evidence-based verification.
+
+---
+
+## Project Highlights
+
+| Accomplishment | Status |
+|---|---|
+| Linux network infrastructure | Completed |
+| Cisco enterprise-style network topology | Completed |
+| IPv4 and IPv6 dual-stack configuration | Completed |
+| Foundational Wireshark exercises | 7 completed |
+| Guided Cisco troubleshooting tickets | 6 completed |
+| Guided Linux and Wireshark tickets | 6 completed |
+| Total completed guided troubleshooting tickets | 12 |
+| Original PCAP files verified | 18 |
+| Packet records verified | 654 |
+| Numbered portfolio screenshot entries | 69 |
+| Independent troubleshooting tickets | 12 deferred |
+
+The completed troubleshooting tickets document controlled network and service failures, diagnostic procedures, root cause identification, corrective actions, and verification results.
+
+The seven foundational packet-analysis exercises are documented separately and are not included in the troubleshooting ticket count.
+
+---
+
+## Project Navigation
+
+| Project Section | Description |
+|---|---|
+| [Linux Networking & Services](01-linux-networking/README.md) | Ubuntu Server network configuration, service deployment, and security |
+| [Cisco Routing and Switching](02-cisco-routing-and-switching/README.md) | Enterprise-style routing, switching, segmentation, redundancy, and troubleshooting |
+| [Linux & Wireshark Troubleshooting](03-linux-and-wireshark-troubleshooting/README.md) | Linux network and service diagnostics supported by packet analysis |
+| [Foundational Wireshark Exercises](03-linux-and-wireshark-troubleshooting/foundational-exercises/README.md) | Seven completed packet-analysis exercises |
+| [Guided Linux Troubleshooting Tickets](03-linux-and-wireshark-troubleshooting/guided-incidents/README.md) | Six completed guided Linux and Wireshark investigations |
+| [Network Monitoring & NOC Operations](network-monitoring-and-noc-operations/README.md) | Planned monitoring and operational extensions |
+
+Each completed project section contains technical documentation, configuration information, troubleshooting procedures, and applicable supporting evidence references.
+
+---
 
 ## Project Objectives
 
@@ -21,184 +61,251 @@ The homelab emphasizes systematic troubleshooting, root cause identification, co
 - Configure and verify IPv4 and IPv6 network connectivity.
 - Implement enterprise-style routing and switching technologies.
 - Configure network segmentation and access control mechanisms.
+- Establish and verify network services.
 - Diagnose network connectivity and application service failures.
 - Capture and analyze network traffic using tcpdump and Wireshark.
 - Correlate packet-level evidence with system and service diagnostics.
-- Identify the underlying causes of network infrastructure incidents.
-- Implement and verify appropriate corrective actions.
-- Document troubleshooting activities using structured incident tickets.
+- Identify demonstrated root causes of network and service failures.
+- Implement and verify targeted corrective actions.
+- Document troubleshooting activities using structured tickets.
 - Develop repeatable troubleshooting methodologies applicable to operational IT environments.
+
+---
 
 ## Lab Environment
 
-The homelab uses two primary infrastructure environments.
+The homelab consists of two primary infrastructure environments.
 
 | Environment | Platform | Purpose |
 |---|---|---|
 | Linux Infrastructure | Ubuntu Server and Oracle VirtualBox | Network configuration, service administration, connectivity diagnostics, and packet capture |
 | Cisco Infrastructure | Cisco Packet Tracer | Enterprise-style routing, switching, segmentation, redundancy, and network security |
 
-The Linux environment uses operational virtual machines with NAT and host-only network connectivity.
+### Linux Environment
 
-The Cisco environment uses simulated routers, switches, endpoints, and interconnected network segments.
+The Linux environment uses two operational Ubuntu Server virtual machines:
+
+- Ubuntu-Server01
+- Ubuntu-Server02
+
+Both virtual machines use separate network interfaces for external and private connectivity.
+
+| Interface | Network Type | Purpose |
+|---|---|---|
+| enp0s3 | VirtualBox NAT | Applicable external network connectivity |
+| enp0s8 | VirtualBox Internal Network | Private server-to-server communication |
+
+The private VirtualBox Internal Network is named `labnet`.
+
+### Private Linux Network Addressing
+
+| System | IPv4 Address | IPv6 Address |
+|---|---|---|
+| Ubuntu-Server01 | `192.168.50.10/24` | `fd00:50::10/64` |
+| Ubuntu-Server02 | `192.168.50.20/24` | `fd00:50::20/64` |
+
+The private IPv6 addresses are Unique Local Addresses (ULAs).
+
+Persistent private network addressing is configured through Netplan.
+
+The Linux infrastructure supports private IPv4 and IPv6 communication, remote administration, web service testing, firewall diagnostics, and packet capture.
+
+### Cisco Environment
+
+The Cisco environment consists of an enterprise-style network topology implemented in Cisco Packet Tracer.
+
+The topology includes:
+
+- Core switching.
+- Access switching.
+- Edge routing.
+- Simulated ISP connectivity.
+- Multiple VLANs.
+- Client and server endpoints.
+- Primary and backup network paths.
+- IPv4 and IPv6 addressing.
+- Network segmentation and access control.
+
+The Cisco environment uses simulated networking equipment rather than physical enterprise devices.
 
 Both environments provide controlled conditions for infrastructure configuration, fault isolation, troubleshooting, and remediation verification.
 
-## Technologies and Tools
+---
+
+## Technologies & Tools
 
 | Technology or Tool | Application |
 |---|---|
-| Ubuntu Server | Linux networking and network service administration |
+| Ubuntu Server | Linux networking and service administration |
 | Oracle VirtualBox | Virtual machine deployment and virtual network configuration |
 | Cisco Packet Tracer | Simulated enterprise network deployment and troubleshooting |
-| Cisco IOS | Simulated routing, switching, and network security configuration within Packet Tracer |
-| Wireshark | Packet capture interpretation and protocol analysis |
+| Cisco IOS | Routing, switching, and security configuration within Packet Tracer |
+| Wireshark | Packet inspection and protocol analysis |
 | tcpdump | Command-line network traffic capture |
-| Netplan | Linux network interface and addressing configuration |
+| Netplan | Persistent Linux network configuration |
 | Nginx | HTTP web service deployment and troubleshooting |
 | OpenSSH | Secure remote administration and authentication |
 | UFW | Linux host-based firewall configuration |
-| iptables | Linux packet filtering and firewall rule management |
-| systemd | Service management and operational diagnostics |
+| iptables | IPv4 packet filtering and firewall diagnostics |
+| systemd | Service and socket management |
 | systemd-resolved | DNS resolver configuration and troubleshooting |
-| Python HTTP Server | Temporary HTTP service deployment for controlled troubleshooting |
-| Linux Networking Utilities | Connectivity, routing, socket, and neighbor discovery diagnostics |
+| Python HTTP Server | Temporary HTTP service deployment for controlled testing |
+| Linux Networking Utilities | Connectivity, routing, socket, and neighbor diagnostics |
+
+---
 
 ## Core Competencies
 
 ### Network Infrastructure
 
-- IPv4 and IPv6 addressing
-- Subnetting and network segmentation
-- Default gateway configuration
-- Static and dynamic routing
-- VLAN configuration
-- IEEE 802.1Q trunking
-- Inter-VLAN routing
-- Single-area OSPFv2
-- Static and floating static routes
-- Rapid PVST+
-- LACP EtherChannel
-- DHCP configuration
-- IPv4 NAT and PAT
-- Dual-stack network connectivity
+- IPv4 and IPv6 addressing.
+- Subnetting and network segmentation.
+- Default gateway configuration.
+- Static and dynamic routing.
+- VLAN configuration.
+- IEEE 802.1Q trunking.
+- Inter-VLAN routing.
+- Single-area OSPFv2.
+- Static and floating static routes.
+- Rapid PVST+.
+- LACP EtherChannel.
+- DHCP configuration.
+- IPv4 NAT and PAT.
+- Dual-stack network connectivity.
+- Primary and backup routing paths.
 
 ### Linux Networking and Administration
 
-- Network interface configuration
-- Static and dynamic IP addressing
-- Netplan configuration
-- Routing table analysis
-- Default route troubleshooting
-- DNS resolver configuration
-- ARP and IPv6 neighbor discovery
-- SSH service configuration
-- HTTP service configuration
-- Host-based firewall administration
-- Network socket and listener analysis
-- Service and authentication log interpretation
-- MTU configuration and troubleshooting
-- Network service availability verification
+- Network interface configuration.
+- Static and dynamic IP addressing.
+- Persistent Netplan configuration.
+- Routing table analysis.
+- Default route troubleshooting.
+- DNS resolver configuration.
+- ARP and IPv6 Neighbor Discovery.
+- SSH service and socket configuration.
+- HTTP service configuration.
+- Host-based firewall administration.
+- Network socket and listener analysis.
+- Service and authentication log interpretation.
+- MTU configuration and troubleshooting.
+- Network service availability verification.
 
 ### Network Security
 
-- Network segmentation
-- IPv4 and IPv6 access control lists
-- Switch port security
-- SSH-based device management
-- Management access restrictions
-- Host-based firewall rules
-- Network service exposure analysis
-- SSH public-key authentication
-- Least privilege considerations
+- Network segmentation.
+- IPv4 and IPv6 access control lists.
+- Switch port security.
+- SSH-based device management.
+- Management access restrictions.
+- Host-based firewall rules.
+- Network service exposure analysis.
+- SSH public-key authentication.
+- Filesystem permissions and access control.
+- Least privilege considerations.
 
 ### Packet Analysis
 
-- Ethernet frame interpretation
-- ARP request and reply analysis
-- ICMP echo request and reply analysis
-- TCP connection establishment and termination
-- TCP sequence and acknowledgment analysis
-- TCP retransmission analysis
-- TCP timeout and reset identification
-- DNS query and response correlation
-- IPv4 and IPv6 traffic analysis
-- HTTP request and response interpretation
-- SSH protocol negotiation analysis
-- Encrypted SSH traffic interpretation
-- Packet timing and communication flow analysis
+- Ethernet frame interpretation.
+- ARP request and reply analysis.
+- ICMP Echo Request and Echo Reply analysis.
+- TCP connection establishment and termination.
+- TCP sequence and acknowledgment analysis.
+- TCP retransmission analysis.
+- TCP timeout and reset identification.
+- DNS query and response correlation.
+- IPv4 and IPv6 traffic analysis.
+- HTTP request and response interpretation.
+- SSH protocol negotiation analysis.
+- Encrypted SSH traffic interpretation.
+- Packet timing and communication flow analysis.
 
 ### Incident Troubleshooting
 
-- Symptom identification
-- Layered network diagnostics
-- Fault isolation
-- Root cause analysis
-- System and service verification
-- Packet-level evidence interpretation
-- Corrective action implementation
-- Connectivity and service restoration
-- Post-remediation validation
-- Structured incident documentation
+- Symptom identification.
+- Layered network diagnostics.
+- Fault isolation.
+- Root cause analysis.
+- System and service verification.
+- Packet-level evidence interpretation.
+- Corrective action implementation.
+- Connectivity and service restoration.
+- Post-remediation validation.
+- Structured troubleshooting ticket documentation.
 
-## Project Structure
+---
 
-| Directory | Description |
-|---|---|
-| `01-linux-networking/` | Linux network configuration, service deployment, and infrastructure documentation |
-| `02-cisco-routing-and-switching/` | Cisco network configuration, routing and switching, and troubleshooting tickets |
-| `03-linux-and-wireshark-troubleshooting/` | Foundational packet analysis exercises, troubleshooting tickets, and supporting packet captures |
-| `diagrams/` | Planned location for network topology diagrams and supporting infrastructure illustrations |
+## 01 — Linux Networking & Services
 
-The repository separates infrastructure configuration, foundational exercises, guided troubleshooting tickets, independent troubleshooting tickets, and supporting evidence.
-
-Supporting files and evidence are being organized and reviewed before publication.
-
-## 01 — Linux Networking
-
-The Linux networking component establishes the virtualized infrastructure used for network configuration, connectivity testing, and network service troubleshooting.
+The Linux networking component establishes the virtualized infrastructure used for network configuration, connectivity testing, network service administration, and troubleshooting.
 
 ### Infrastructure Configuration
 
-- Ubuntu Server virtual machine deployment
-- Oracle VirtualBox network adapter configuration
-- NAT and host-only network connectivity
-- Static IPv4 addressing
-- IPv6 addressing and connectivity
-- Netplan network configuration
-- Routing and default gateway configuration
-- DNS resolver configuration
-- Network interface and MTU configuration
+- Ubuntu Server virtual machine deployment.
+- Oracle VirtualBox network adapter configuration.
+- NAT and Internal Network connectivity.
+- Static private IPv4 addressing.
+- Static private IPv6 addressing.
+- Persistent Netplan configuration.
+- Routing and default gateway configuration.
+- DNS resolver configuration.
+- Network interface and MTU configuration.
 
 ### Network Services and Security
 
-- OpenSSH server configuration
-- SSH remote administration
-- Custom SSH port configuration
-- Nginx web server deployment
-- HTTP service availability testing
-- Service listener verification
-- UFW and iptables firewall configuration
-- IPv4 and IPv6 service connectivity testing
+- OpenSSH server configuration.
+- SSH remote administration.
+- SSH service and socket diagnostics.
+- Custom SSH port configuration and troubleshooting.
+- Nginx web server deployment.
+- HTTP service availability testing.
+- Network socket and listener verification.
+- UFW and iptables firewall configuration and diagnostics.
+- IPv4 and IPv6 service connectivity testing.
 
 ### Diagnostic Activities
 
-- Network interface and IP address verification
-- Routing table and gateway analysis
-- DNS resolution troubleshooting
-- Network socket and listener inspection
-- Service status and log analysis
-- Firewall rule inspection
-- ARP and neighbor discovery analysis
-- Application connectivity verification
+- Network interface and IP address verification.
+- Routing table and gateway analysis.
+- DNS resolution troubleshooting.
+- Network socket and listener inspection.
+- Service status and log analysis.
+- Firewall rule inspection.
+- ARP and IPv6 Neighbor Discovery analysis.
+- Application connectivity verification.
 
-This component provides the Linux infrastructure foundation for subsequent packet analysis and troubleshooting activities.
+### Verified Infrastructure Outcomes
+
+The completed Linux infrastructure establishes:
+
+- Private IPv4 communication between both virtual machines.
+- Private IPv6 communication between both virtual machines.
+- Applicable external connectivity through VirtualBox NAT.
+- Persistent private network configuration.
+- SSH remote administration.
+- Nginx HTTP service availability.
+- IPv4 and IPv6 HTTP connectivity verification.
+- Host-based firewall configuration.
+
+The custom SSH port 2222 was used during a documented configuration and troubleshooting exercise.
+
+The later verified baseline uses TCP port 22 for SSH.
+
+The documented IPv6 HTTP firewall rule is broader than the corresponding source-restricted IPv4 HTTP rule.
+
+Successful IPv6 SSH connectivity is not asserted without supporting verification.
+
+This component provides the infrastructure foundation for subsequent Linux and Wireshark troubleshooting activities.
+
+See [Linux Networking & Services](01-linux-networking/README.md) for detailed configuration and supporting documentation.
+
+---
 
 ## 02 — Cisco Routing and Switching
 
 The Cisco component implements an enterprise-style network topology within Cisco Packet Tracer.
 
-The topology includes core and access switching, edge routing, simulated ISP connectivity, segmented networks, and endpoint devices.
+The topology includes core and access switching, edge routing, simulated ISP connectivity, segmented networks, endpoint devices, and redundant network paths.
 
 ### Network Configuration
 
@@ -220,179 +327,269 @@ The topology includes core and access switching, edge routing, simulated ISP con
 | NAT/PAT | IPv4 address and port translation |
 | Dual-Stack Networking | IPv4 and IPv6 network operation |
 
+### Core Network Devices
+
+| Device | Role |
+|---|---|
+| CORE-SW1 | Core switching and Layer 3 network connectivity |
+| ACCESS-SW1 | Endpoint access switching |
+| EDGE-R1 | Edge routing and external connectivity |
+| ISP-R1 | Simulated upstream network connectivity |
+
+### Redundancy and Network Availability
+
+The Cisco infrastructure incorporates:
+
+- Primary and secondary routing paths.
+- OSPFv2 dynamic routing.
+- Static and floating static routes.
+- IPv6 primary and backup routing.
+- Rapid PVST+ loop prevention.
+- LACP EtherChannel link aggregation.
+- Controlled failover and failback verification.
+
+The completed Cisco build includes a documented Step 42 dual-stack known-good baseline.
+
+The baseline verification covered applicable:
+
+- VLAN and endpoint configuration.
+- DHCP and client addressing.
+- IPv4 and IPv6 gateway connectivity.
+- IPv4 and IPv6 external connectivity.
+- Guest network isolation.
+- HTTP and FTP access policy.
+- SSH management access restrictions.
+- Switch port security.
+
+Rapid PVST+ and LACP EtherChannel were verified during earlier build stages.
+
+The final build documentation records saved startup configurations on all four Cisco network devices.
+
+The documented Packet Tracer baseline and separate troubleshooting working copy were saved during the original lab activities.
+
+The standalone Packet Tracer files were not included in the supplied master evidence archive and are not represented as currently available repository downloads.
+
 ### Troubleshooting Coverage
 
 The Cisco infrastructure and guided troubleshooting activities cover technologies and fault conditions involving:
 
-- Switch port connectivity
-- VLAN assignment
-- Trunk and native VLAN configuration
-- Inter-VLAN communication
-- Default gateway connectivity
-- EtherChannel configuration
-- Port security
-- OSPF routing and convergence
-- Static and floating static routing
-- Access control lists
-- NAT/PAT operation
-- IPv4 and IPv6 connectivity
+- Switch port connectivity.
+- VLAN assignment.
+- Trunk and native VLAN configuration.
+- Inter-VLAN communication.
+- Default gateway connectivity.
+- EtherChannel configuration.
+- Spanning-tree operation.
+- Port security.
+- OSPF routing and convergence.
+- Static and floating static routing.
+- Access control lists.
+- DHCP and DHCP relay.
+- NAT/PAT operation.
+- IPv4 and IPv6 connectivity.
 
-The guided troubleshooting tickets document observed symptoms, diagnostic procedures, identified root causes, corrective actions, and verification results.
+See [Cisco Routing and Switching](02-cisco-routing-and-switching/README.md) for the detailed infrastructure documentation and troubleshooting ticket register.
 
-The Cisco environment is simulated and does not represent administration of physical production networking equipment.
+---
 
-### Cisco Troubleshooting Status
+## 03 — Linux & Wireshark Troubleshooting
 
-| Activity | Status |
+The Linux and Wireshark component combines network diagnostics, packet analysis, service troubleshooting, and host-level evidence correlation.
+
+The exercises use Linux command-line utilities, tcpdump captures, Wireshark packet analysis, service inspection, firewall diagnostics, and system logs.
+
+The completed activities consist of:
+
+- Seven foundational packet-analysis exercises.
+- Six guided Linux and Wireshark troubleshooting tickets.
+
+The foundational exercises establish reference communication patterns used throughout the guided troubleshooting phase.
+
+---
+
+## Foundational Wireshark Exercises
+
+Seven foundational exercises were completed to establish reference patterns for successful and unsuccessful network communication.
+
+| Exercise | Technical Focus | Packets |
+|---|---|---:|
+| [FND-001 — HTTP Success](03-linux-and-wireshark-troubleshooting/foundational-exercises/FND-001-http-success.md) | TCP establishment and HTTP 200 OK | 10 |
+| [FND-002 — ARP Request and Reply](03-linux-and-wireshark-troubleshooting/foundational-exercises/FND-002-arp-request-reply.md) | Unicast ARP address resolution | 2 |
+| [FND-003 — ICMP Echo Request and Reply](03-linux-and-wireshark-troubleshooting/foundational-exercises/FND-003-icmp-echo-request-reply.md) | IPv4 reachability verification | 2 |
+| [FND-004 — DNS A and AAAA Records](03-linux-and-wireshark-troubleshooting/foundational-exercises/FND-004-dns-a-aaaa-records.md) | DNS resolution over IPv6 transport | 8 |
+| [FND-005 — SSH Encrypted Traffic](03-linux-and-wireshark-troubleshooting/foundational-exercises/FND-005-ssh-encrypted-traffic.md) | SSH negotiation and encrypted communication | 20 |
+| [FND-006 — TCP Timeout](03-linux-and-wireshark-troubleshooting/foundational-exercises/FND-006-tcp-timeout.md) | Unanswered TCP SYN and retransmission | 2 |
+| [FND-007 — TCP Reset](03-linux-and-wireshark-troubleshooting/foundational-exercises/FND-007-tcp-reset.md) | TCP SYN followed by RST/ACK | 2 |
+| **Total** | **7 completed exercises** | **46** |
+
+The exercises demonstrate protocol behavior, packet inspection, network communication patterns, and correlation between packet captures and Linux-side evidence.
+
+The foundational TCP timeout and reset exercises establish reference patterns for distinguishing unanswered connection attempts from explicit connection refusals.
+
+The foundational SSH exercise demonstrates the importance of correlating encrypted packet traffic with host-side authentication logs.
+
+See [Foundational Wireshark Exercises](03-linux-and-wireshark-troubleshooting/foundational-exercises/README.md) for the complete exercise documentation and verified capture inventory.
+
+---
+
+## Completed Troubleshooting Tickets
+
+A total of 12 guided troubleshooting tickets were completed across the Cisco and Linux environments.
+
+Each ticket documents a controlled troubleshooting investigation involving relevant network or service faults, diagnostic procedures, root cause identification, corrective actions, and verification.
+
+### Guided Cisco Packet Tracer Tickets
+
+Six guided Cisco troubleshooting tickets were completed using the simulated enterprise-style network.
+
+| Ticket | Status |
 |---|---|
-| Enterprise-style network topology | Configured |
-| Routing and switching implementation | Completed |
-| Guided troubleshooting tickets | 6 completed |
-| Independent troubleshooting tickets | 6 planned |
-| Supporting screenshots and configuration evidence | Pending final review and publication |
+| [Cisco INC-001](02-cisco-routing-and-switching/guided-incidents/INC-001.md) | Completed |
+| [Cisco INC-002](02-cisco-routing-and-switching/guided-incidents/INC-002.md) | Completed |
+| [Cisco INC-003](02-cisco-routing-and-switching/guided-incidents/INC-003.md) | Completed |
+| [Cisco INC-004](02-cisco-routing-and-switching/guided-incidents/INC-004.md) | Completed |
+| [Cisco INC-005](02-cisco-routing-and-switching/guided-incidents/INC-005.md) | Completed |
+| [Cisco INC-006](02-cisco-routing-and-switching/guided-incidents/INC-006.md) | Completed |
 
-## 03 — Linux and Wireshark Troubleshooting
+The Cisco tickets involve controlled configuration deviations and network service failures across routing, switching, redundancy, segmentation, and network security technologies.
 
-This component combines Linux network diagnostics with packet capture analysis to investigate connectivity, authentication, application, and routing failures.
+The individual tickets document the specific faults investigated, configuration corrections, supporting device output, and applicable verification results.
 
-### Lab Network
+See [Cisco Routing and Switching](02-cisco-routing-and-switching/README.md) for the corresponding infrastructure and troubleshooting overview.
 
-The packet analysis environment uses two Ubuntu Server virtual machines.
+### Guided Linux and Wireshark Tickets
 
-| System | Private Lab IPv4 Address | Role |
+Six guided Linux and Wireshark troubleshooting tickets were completed using the Ubuntu Server environment.
+
+| Ticket | Scenario | Documented Root Cause |
 |---|---|---|
-| Ubuntu-Server01 | `192.168.50.10/24` | Client, diagnostic host, and packet analysis endpoint |
-| Ubuntu-Server02 | `192.168.50.20/24` | Server, network service host, and troubleshooting endpoint |
+| [Linux INC-001](03-linux-and-wireshark-troubleshooting/guided-incidents/INC-001-tcp-service-unreachable.md) | TCP Service Unreachable | Firewall filtering and an absent TCP listener |
+| [Linux INC-002](03-linux-and-wireshark-troubleshooting/guided-incidents/INC-002-dns-resolution-failure.md) | DNS Resolution Failure | Incorrect DNS resolver configuration |
+| [Linux INC-003](03-linux-and-wireshark-troubleshooting/guided-incidents/INC-003-ssh-authentication-failure.md) | SSH Authentication Failure | Missing authorized_keys file |
+| [Linux INC-004](03-linux-and-wireshark-troubleshooting/guided-incidents/INC-004-http-403-forbidden.md) | HTTP 403 Forbidden | Restrictive web directory permissions |
+| [Linux INC-005](03-linux-and-wireshark-troubleshooting/guided-incidents/INC-005-host-reachability-arp-failure.md) | Host Reachability and ARP Failure | Disabled private network interface |
+| [Linux INC-006](03-linux-and-wireshark-troubleshooting/guided-incidents/INC-006-incorrect-routing-path.md) | Incorrect Routing Path | Incorrect destination-specific on-link route |
 
-The virtual machines use a host-only network for private lab communication and NAT interfaces for applicable external connectivity.
+### Linux Ticket Resolution Summary
 
-The environment supports controlled network fault injection, service troubleshooting, and packet capture collection.
-
-### Foundational Packet Analysis Exercises
-
-Seven foundational exercises were completed to establish reference communication patterns before progressing to structured incident troubleshooting.
-
-| ID | Exercise | Primary Focus |
+| Ticket | Corrective Action | Verification |
 |---|---|---|
-| FND-001 | [HTTP Success](./03-linux-and-wireshark-troubleshooting/foundational-exercises/FND-001-http-success.md) | TCP establishment, HTTP requests and responses, and connection termination |
-| FND-002 | [ARP Request and Reply](./03-linux-and-wireshark-troubleshooting/foundational-exercises/FND-002-arp-request-reply.md) | IPv4-to-MAC address resolution |
-| FND-003 | [ICMP Echo Request and Reply](./03-linux-and-wireshark-troubleshooting/foundational-exercises/FND-003-icmp-echo-request-reply.md) | Host reachability and request-response correlation |
-| FND-004 | [DNS A and AAAA Records](./03-linux-and-wireshark-troubleshooting/foundational-exercises/FND-004-dns-a-aaaa-records.md) | DNS transactions and IPv4/IPv6 address record resolution |
-| FND-005 | [SSH Encrypted Traffic](./03-linux-and-wireshark-troubleshooting/foundational-exercises/FND-005-ssh-encrypted-traffic.md) | SSH negotiation, encrypted traffic, and host log correlation |
-| FND-006 | [TCP Timeout](./03-linux-and-wireshark-troubleshooting/foundational-exercises/FND-006-tcp-timeout.md) | Unanswered TCP connection attempts and retransmissions |
-| FND-007 | [TCP Reset](./03-linux-and-wireshark-troubleshooting/foundational-exercises/FND-007-tcp-reset.md) | TCP connection refusal and reset behavior |
-
-These exercises are documented separately from the guided and independent troubleshooting tickets.
-
-### Guided Troubleshooting Tickets
-
-Six guided troubleshooting tickets were completed using Linux diagnostics and supporting Wireshark packet analysis.
-
-| ID | Troubleshooting Ticket | Identified Root Cause |
-|---|---|---|
-| INC-001 | [TCP Service Unreachable](./03-linux-and-wireshark-troubleshooting/guided-incidents/INC-001-tcp-service-unreachable.md) | Firewall filtering and absence of an active service listener |
-| INC-002 | DNS Resolution Failure | Incorrect DNS resolver configuration |
-| INC-003 | [SSH Authentication Failure](./03-linux-and-wireshark-troubleshooting/guided-incidents/INC-003-ssh-authentication-failure.md) | Missing `authorized_keys` file at the expected location |
-| INC-004 | [HTTP 403 Forbidden](./03-linux-and-wireshark-troubleshooting/guided-incidents/INC-004-http-403-forbidden.md) | Insufficient directory traversal permissions |
-| INC-005 | [Host Reachability and ARP Resolution Failure](./03-linux-and-wireshark-troubleshooting/guided-incidents/INC-005-host-reachability-arp-failure.md) | Disabled destination network interface |
-| INC-006 | [Incorrect Routing Path](./03-linux-and-wireshark-troubleshooting/guided-incidents/INC-006-incorrect-routing-path.md) | Incorrect on-link host route overriding the expected gateway path |
+| INC-001 | Temporary firewall exception and HTTP listener | Successful TCP and HTTP communication |
+| INC-002 | Restore DNS resolver configuration and flush caches | Successful A and AAAA record resolution |
+| INC-003 | Restore authorized_keys | Successful public-key authentication and remote shell access |
+| INC-004 | Correct directory permissions from 700 to 755 | HTTP 200 OK response |
+| INC-005 | Restore the private network interface | Successful ARP and ICMP communication |
+| INC-006 | Remove the incorrect destination-specific route | Correct gateway selection and successful external ICMP communication |
 
 Each ticket documents the investigation process, relevant Linux diagnostic information, supporting network evidence, corrective actions, and service or connectivity verification.
 
-### Independent Troubleshooting Tickets
+The Linux and Cisco ticket identifiers are maintained within their respective project directories.
 
-Six additional independent Linux and Wireshark troubleshooting tickets are planned.
+See [Guided Linux Troubleshooting Tickets](03-linux-and-wireshark-troubleshooting/guided-incidents/README.md) for detailed investigations and evidence references.
 
-These tickets will evaluate the application of previously practiced troubleshooting techniques without relying on the step-by-step procedures used during the guided exercises.
+---
 
-The independent tickets will emphasize:
+## Independent Troubleshooting Tickets
 
-- Initial symptom investigation
-- Independent diagnostic command selection
-- Packet capture collection and interpretation
-- Root cause identification
-- Corrective action implementation
-- Post-remediation verification
-- Technical documentation
+The independent troubleshooting phase is maintained separately from the completed guided activities.
 
-Independent tickets will be added as they are completed and reviewed.
+| Independent Troubleshooting Track | Completed | Deferred |
+|---|---:|---:|
+| Cisco Packet Tracer | 0 | 6 |
+| Linux and Wireshark | 0 | 6 |
+| **Total** | **0** | **12** |
 
-### Packet Capture Evidence
+The independent phase is intended to reinforce:
 
-The completed foundational exercises and guided Linux troubleshooting tickets are supported by 17 existing packet capture files.
+- Independent incident assessment.
+- Diagnostic command selection.
+- Network and service fault isolation.
+- Packet capture interpretation.
+- Root cause identification.
+- Targeted corrective actions.
+- Post-remediation verification.
+- Structured troubleshooting documentation.
 
-| Capture Category | Available Captures |
-|---|---:|
-| Foundational packet analysis exercises | 7 |
-| Guided troubleshooting tickets | 10 |
-| Total | 17 |
+All 12 independent troubleshooting tickets are currently deferred.
 
-The captures contain traffic generated or observed during controlled Linux lab activities.
+They will be documented separately when the independent troubleshooting phase resumes.
 
-Depending on the exercise, the captures document normal communication, failure conditions, successful remediation, or selected stages of the troubleshooting process.
+The deferred tickets are not included in the completed-ticket count.
 
-Not every incident has a separate packet capture for every troubleshooting stage.
-
-Where a standalone capture is unavailable, the corresponding documentation distinguishes packet-level evidence from host-side diagnostics and recorded verification results.
-
-The original packet capture files are retained, with final evidence verification and repository publication pending.
+---
 
 ## Troubleshooting Methodology
 
-The homelab applies a structured troubleshooting methodology across Linux and Cisco environments.
+The project emphasizes a structured, evidence-based troubleshooting approach.
 
-1. Identify the reported symptom and affected system or service.
-2. Establish the expected network or application behavior.
-3. Verify network interface status and IP configuration.
-4. Validate local connectivity and applicable network paths.
-5. Examine routing, gateway, VLAN, and neighbor information where relevant.
-6. Verify service availability, listening ports, and authentication requirements.
-7. Inspect applicable firewall rules and access control configurations.
-8. Collect relevant system logs, command output, or network traffic.
-9. Correlate available evidence to isolate the underlying fault.
-10. Implement an appropriate corrective action.
-11. Verify restored connectivity or expected service functionality.
-12. Document the root cause, remediation, verification results, and evidence limitations.
+1. Identify the reported issue and affected service.
+2. Verify relevant IP addressing and network interface configuration.
+3. Determine the scope of the failure.
+4. Establish the expected network or application behavior.
+5. Inspect applicable routing, switching, neighbor, firewall, and service configurations.
+6. Capture and analyze relevant network traffic or inspect device diagnostic output.
+7. Correlate network observations with system information and logs.
+8. Identify the demonstrated root cause.
+9. Implement a targeted corrective action.
+10. Verify restored functionality using the original affected workflow.
+11. Perform applicable regression, security-policy, or cleanup checks.
+12. Document the findings, corrective actions, and supporting evidence.
 
-The specific diagnostic sequence varies according to the incident and available evidence.
+The specific troubleshooting sequence depends on the reported symptoms, affected infrastructure, and available evidence.
 
-The methodology emphasizes identifying the underlying cause rather than applying configuration changes without supporting evidence.
+The methodology emphasizes identifying the underlying cause rather than treating an observed symptom as a confirmed diagnosis.
 
-## Diagnostic Commands and Utilities
+### Troubleshooting by Layer and Component
+
+| Layer or Component | Diagnostic Focus |
+|---|---|
+| Physical or Virtual Interface | Link state and interface configuration |
+| Data Link | Ethernet, VLANs, trunks, EtherChannel, and ARP |
+| Network | IP addressing, routing, gateways, and ICMP |
+| Transport | TCP establishment, retransmissions, resets, and service ports |
+| Application | DNS, HTTP, and SSH communication |
+| Authentication | Public-key authorization and authentication logs |
+| Host and Network Security | Firewall policies, ACLs, port security, and filesystem permissions |
+
+Authentication and security controls may affect communication across multiple protocol layers.
+
+They are evaluated as relevant system and network components rather than treated as separate OSI layers.
+
+---
+
+## Representative Diagnostic Commands
 
 ### Linux Diagnostics
 
-| Command or Utility | Purpose |
+| Command | Purpose |
 |---|---|
-| `ip addr` | Inspect network interfaces and IP addressing |
-| `ip link` | Inspect and manage network interface state |
+| `ip addr` | Inspect network interface addressing |
+| `ip link` | Inspect interface state and MTU |
 | `ip route` | Examine IPv4 routing information |
 | `ip -6 route` | Examine IPv6 routing information |
-| `ip route get` | Determine the selected routing path for a destination |
-| `ip neigh` | Inspect ARP and IPv6 neighbor information |
-| `ping` | Test ICMP-based reachability |
-| `ss` | Inspect network sockets and listening services |
-| `nc` | Test TCP service connectivity |
-| `curl` | Test HTTP service and application responses |
-| `resolvectl` | Inspect and troubleshoot DNS resolver configuration |
-| `systemctl` | Inspect and manage system services |
+| `ip route get` | Identify the selected destination-specific route |
+| `ip neigh` | Inspect network neighbor information |
+| `ping` | Test IP reachability |
+| `nc -zv` | Test TCP connection establishment |
+| `ss -lntp` | Inspect listening TCP sockets and processes |
+| `curl` | Test HTTP communication and application responses |
+| `resolvectl` | Inspect and troubleshoot DNS resolution |
+| `systemctl` | Inspect and manage system services and sockets |
 | `journalctl` | Examine system and service logs |
-| `ssh` | Test secure remote administration and authentication |
+| `ssh -v` | Examine verbose SSH client diagnostics |
 | `tcpdump` | Capture and inspect network traffic |
 | `ufw` | Inspect and manage host-based firewall rules |
-| `iptables` | Inspect and manage applicable IPv4 packet filtering rules |
-| `ls` | Inspect files and permissions |
-| `namei` | Examine pathname components and directory permissions |
+| `iptables` | Inspect applicable IPv4 packet filtering rules |
+| `ls -l` | Inspect file ownership and permissions |
+| `namei -l` | Examine permissions along a filesystem path |
 
 ### Cisco Diagnostics
-
-Representative Cisco diagnostic commands applicable to the configured technologies include:
 
 | Command | Purpose |
 |---|---|
 | `show ip interface brief` | Inspect IPv4 interface addressing and status |
 | `show ipv6 interface brief` | Inspect IPv6 interface addressing and status |
-| `show interfaces status` | Inspect switch port connectivity and operational status |
+| `show interfaces status` | Inspect switch port connectivity |
 | `show vlan brief` | Verify VLAN configuration and access port assignments |
 | `show interfaces trunk` | Inspect trunk operation and VLAN information |
 | `show spanning-tree` | Examine spanning-tree topology and port states |
@@ -408,11 +605,15 @@ Representative Cisco diagnostic commands applicable to the configured technologi
 | `ping` | Verify network reachability |
 | `traceroute` | Investigate network paths |
 
-These tables summarize relevant diagnostic utilities and representative commands.
+These tables summarize representative diagnostic commands relevant to the configured technologies.
+
+Commands requiring additional parameters must be completed using the applicable interface, destination, service, or filesystem path.
 
 The individual troubleshooting tickets identify the commands and procedures used during their respective investigations.
 
 Command availability and output may vary according to the operating system, simulated device, and Packet Tracer capabilities.
+
+---
 
 ## Evidence-Based Troubleshooting
 
@@ -426,23 +627,141 @@ Examples include:
 - Correlating encrypted SSH traffic with host-side authentication logs.
 - Identifying application-layer HTTP errors despite successful TCP connectivity.
 - Correlating ARP resolution failures with destination interface status.
-- Identifying incorrect routing decisions through routing table information and packet capture evidence.
+- Identifying incorrect routing decisions through routing information and packet capture evidence.
 - Evaluating VLAN, trunk, EtherChannel, routing, and access control behavior using configuration and operational information.
 
-The documentation distinguishes directly observed network behavior from conclusions that require system logs, device configuration, or additional diagnostic evidence.
+### Technical Evidence Principles
 
-### Technical Evidence Limitations
-
-- Unanswered TCP SYN packets do not independently establish that a firewall caused the connection failure.
-- Successful ICMP responses do not independently establish application service availability.
+- An unanswered TCP SYN does not independently establish firewall filtering as the root cause.
+- A TCP reset does not independently establish the absence of a listening application.
+- Successful ICMP communication does not independently establish application service availability.
 - Successful DNS resolution does not establish connectivity to the returned IP addresses.
 - DNS AAAA responses do not independently establish working IPv6 connectivity.
-- Encrypted SSH packet captures do not independently reveal authentication outcomes without additional supporting evidence.
+- Encrypted SSH traffic does not independently establish successful authentication.
 - Unanswered ARP requests do not independently establish the exact cause of an address resolution failure.
 - Successful HTTP responses do not independently establish complete network or application security.
 - Restored connectivity does not necessarily establish that every configuration change will persist after a restart.
 
+The documentation distinguishes directly observed network behavior from conclusions requiring system logs, device configuration, or additional diagnostic evidence.
+
 These distinctions support accurate root cause analysis and prevent conclusions that exceed the available evidence.
+
+---
+
+## Portfolio Evidence
+
+The project is supported by applicable infrastructure configurations, topology documentation, screenshots, diagnostic command output, system logs, and packet captures.
+
+### Verified Original PCAP Inventory
+
+| Evidence Category | Original PCAP Files | Packet Records |
+|---|---:|---:|
+| Foundational Wireshark exercises | 7 | 46 |
+| Guided Linux and Wireshark tickets | 11 | 608 |
+| **Total** | **18** | **654** |
+
+All 18 supplied original PCAP files were inspected during subsequent portfolio verification.
+
+The original packet captures were preserved without modification.
+
+The corrected master archive contains byte-identical copies of the supplied original captures.
+
+The packet counts describe the supplied evidence files rather than every packet generated during the original lab activities.
+
+### Guided Linux Capture Inventory
+
+| Ticket | Failure Packets | Success Packets | Total |
+|---|---:|---:|---:|
+| INC-001 | Not supplied | 12 | 12 |
+| INC-002 | 54 | 4 | 58 |
+| INC-003 | 26 | 472 | 498 |
+| INC-004 | 10 | 10 | 20 |
+| INC-005 | 3 | 8 | 11 |
+| INC-006 | 3 | 6 | 9 |
+| **Total** | **96** | **512** | **608** |
+
+INC-001 contains one supplied guided success capture.
+
+The remaining five guided tickets contain separate failure and success captures.
+
+The foundational TCP reset capture provides comparative evidence for INC-001 and is not counted as an additional guided PCAP.
+
+### Portfolio Screenshot Evidence
+
+| Evidence Category | Numbered Entries |
+|---|---:|
+| Cisco Packet Tracer troubleshooting | 50 |
+| Linux and Wireshark troubleshooting | 19 |
+| **Total** | **69** |
+
+The Cisco topology diagram provides additional supporting infrastructure evidence.
+
+A numbered evidence entry may contain multiple screenshot panels or diagnostic observations.
+
+The numbered entry count is not necessarily the total number of individual image files.
+
+Original evidence numbering has been preserved for consistency with the corresponding troubleshooting documentation.
+
+### Supporting Technical Documentation
+
+The project is supported by documentation covering:
+
+- Linux network infrastructure.
+- Linux diagnostic command references.
+- Cisco Packet Tracer infrastructure deployment.
+- Cisco routing, switching, and network security configuration.
+- Cisco guided troubleshooting tickets.
+- Cisco portfolio screenshot evidence.
+- Foundational Wireshark exercises.
+- Guided Linux and Wireshark troubleshooting tickets.
+- Linux and Wireshark portfolio screenshot evidence.
+- Future monitoring and NOC operations activities.
+
+The completed technical source documentation has undergone corrective review.
+
+The individual repository sections provide detailed technical summaries and references to the corresponding source documents.
+
+### Evidence Verification
+
+The portfolio evidence review included:
+
+- Verification of documented configuration and diagnostic information.
+- Correlation of packet capture data with written technical findings.
+- Packet-record and capture-duration verification.
+- Review of screenshot descriptions and evidence numbering.
+- Identification of recreated or supplementary evidence.
+- Review of potentially sensitive information.
+- Preservation of original packet capture files.
+- Documentation of evidence limitations.
+
+Technical verification and public publication suitability are separate considerations.
+
+Original packet captures may contain unencrypted application data, internal filenames, network identifiers, or other environmental information.
+
+The original INC-001 HTTP success capture contains an unencrypted directory listing and requires appropriate disclosure review before public release.
+
+The original PCAP remains unchanged.
+
+### Evidence Publication Status
+
+| Evidence Component | Status |
+|---|---|
+| Corrected technical source documentation | Completed |
+| Original PCAP verification | 18 of 18 verified |
+| Packet-record inventory | 654 records verified |
+| Screenshot description review | Completed |
+| Numbered screenshot evidence | 69 entries |
+| Original evidence numbering | Preserved |
+| Original PCAP file integrity | Preserved |
+| Corrected master archive | Available |
+| Supporting evidence placement | Pending |
+| Final GitHub publication verification | Pending |
+
+Availability within the corrected master archive does not independently establish that the supporting files have been published to GitHub.
+
+No unverified packet capture, screenshot, source document, or Packet Tracer download paths are provided.
+
+---
 
 ## Documentation Standards
 
@@ -450,139 +769,229 @@ These distinctions support accurate root cause analysis and prevent conclusions 
 
 Applicable documentation includes:
 
-- Exercise objectives and lab environment
-- Traffic generation procedures
-- Packet capture information
-- Protocol and packet analysis
-- Observed communication patterns
-- Technical interpretations
-- Supporting evidence
-- Scope and limitations
+- Exercise objectives and lab environment.
+- Traffic generation procedures.
+- Packet capture information.
+- Protocol and packet analysis.
+- Observed communication patterns.
+- Technical interpretations.
+- Supporting evidence.
+- Scope and limitations.
 
 ### Troubleshooting Tickets
 
 Applicable ticket documentation includes:
 
-- Incident identifier and description
-- Affected infrastructure
-- Reported symptoms and expected behavior
-- Investigation methodology
-- Diagnostic commands and observed evidence
-- Root cause analysis
-- Corrective actions
-- Remediation verification
-- Supporting packet captures or screenshots
-- Technical considerations
-- Scope and limitations
+- Ticket identifier and description.
+- Affected infrastructure.
+- Reported symptoms and expected behavior.
+- Investigation methodology.
+- Diagnostic commands and observed evidence.
+- Root cause analysis.
+- Corrective actions.
+- Remediation verification.
+- Supporting packet captures or screenshots.
+- Technical considerations.
+- Alternative diagnostic approaches.
+- Escalation considerations.
+- Scope and limitations.
 
 Guided and independent troubleshooting activities are documented separately.
 
-Controlled fault recreation and supplementary evidence are identified where applicable to distinguish them from original incident observations.
+Controlled fault recreation and supplementary evidence are identified where applicable to distinguish them from original troubleshooting observations.
 
-## Evidence and Supporting Files
+Documented corrective actions are not represented as directly pictured unless the corresponding evidence shows them.
 
-The project is supported by applicable infrastructure configurations, network diagrams, screenshots, diagnostic command output, and packet captures.
+---
 
-Evidence publication follows a review process intended to maintain technical accuracy, appropriate context, and consistent documentation.
+## Network Monitoring & NOC Operations
 
-The review includes:
+Network monitoring and operational extensions are included in the future homelab roadmap.
 
-- Verification of documented configuration and diagnostic information.
-- Correlation of packet capture data with written technical findings.
-- Review of screenshot descriptions and evidence numbering.
-- Identification of recreated or supplementary evidence.
-- Review of potentially sensitive information.
-- Preservation of original packet capture files.
-- Documentation of evidence limitations.
+Planned activities include:
 
-Supporting evidence will be published after the corresponding verification and organization activities are completed.
+- PRTG Network Monitor implementation.
+- Zabbix implementation.
+- Network device and host availability monitoring.
+- Monitoring dashboard configuration.
+- Alert configuration and interpretation.
+- Performance and availability monitoring.
+- Operational incident documentation.
+- Evaluation of remote monitoring and management tools.
 
-## Training and Certifications
+These activities remain planned and are not represented as completed practical implementations.
+
+See [Network Monitoring & NOC Operations](network-monitoring-and-noc-operations/README.md) for the planned monitoring scope.
+
+---
+
+## Training & Certifications
 
 The homelab reinforces technical concepts associated with the following earned CompTIA certifications:
 
-- CompTIA A+
-- CompTIA Network+
-- CompTIA Security+
-- CompTIA Cybersecurity Analyst (CySA+)
+- **CompTIA A+**
+- **CompTIA Network+**
+- **CompTIA Security+**
+- **CompTIA Cybersecurity Analyst (CySA+)**
 
-The project extends certification knowledge through practical infrastructure configuration, network diagnostics, packet analysis, and structured troubleshooting activities.
+The project extends certification knowledge through practical infrastructure configuration, network diagnostics, packet analysis, service troubleshooting, and structured technical documentation.
+
+---
 
 ## Professional Relevance
 
-This project demonstrates technical competencies relevant to:
+This project demonstrates practical competencies relevant to:
 
-- Network Operations Center (NOC) Technician or Analyst
-- Technical Support Engineer
-- Network Support Technician
-- IT Infrastructure Support
-- Linux Support Engineer
-- Junior Network Administrator
+- Network Operations Center (NOC) Technician or Analyst.
+- Technical Support Engineer.
+- Network Support Technician.
+- IT Infrastructure Support.
+- Linux Support Engineer.
+- Application Support Analyst.
+- Junior Network Administrator.
 
-The homelab emphasizes operational troubleshooting skills, including fault isolation, connectivity diagnostics, root cause identification, service restoration, and technical documentation.
+### Network Operations
+
+- Network connectivity diagnostics.
+- Infrastructure configuration verification.
+- Routing and switching troubleshooting.
+- Packet-level network analysis.
+- Service availability testing.
+- Fault isolation and root cause identification.
+- Post-remediation verification.
+
+### Linux and Infrastructure Support
+
+- Linux network configuration.
+- Service and socket diagnostics.
+- DNS resolver troubleshooting.
+- SSH authentication troubleshooting.
+- Firewall configuration and diagnostics.
+- System and application log analysis.
+- Filesystem permission troubleshooting.
+
+### Technical and Application Support
+
+- Structured troubleshooting.
+- Network and application dependency analysis.
+- HTTP service diagnostics.
+- Application status-code interpretation.
+- Service recovery verification.
+- Technical documentation.
+
+The homelab emphasizes operational troubleshooting skills and the ability to correlate multiple sources of evidence to identify and resolve network and service failures.
+
+---
 
 ## Related Portfolio Projects
 
 ### Linux System Administration
 
-An Ubuntu Server homelab focused on Linux administration, remote access, user and group management, file permissions, system services, and structured troubleshooting.
+An Ubuntu Server homelab focused on:
+
+- Linux administration.
+- Remote access.
+- User and group management.
+- Filesystem permissions.
+- System services.
+- Structured troubleshooting.
 
 Repository: `linux-system-administration`
 
 ### Cybersecurity Operations & Incident Response
 
-A cybersecurity portfolio featuring 14 guided training projects covering security operations, incident response, vulnerability management, log correlation, phishing investigations, and network traffic analysis.
+A cybersecurity training portfolio covering:
+
+- Security operations.
+- Incident response.
+- Vulnerability management.
+- Log correlation.
+- Phishing investigations.
+- Network traffic analysis.
 
 Repository: `cybersecurity-operations-and-incident-response`
+
+These projects complement the networking, infrastructure, and troubleshooting skills demonstrated in this repository.
+
+---
 
 ## Project Status
 
 | Component | Status |
 |---|---|
-| Linux network infrastructure | Configured |
-| Cisco enterprise-style topology | Configured |
-| Foundational Wireshark exercises | 7/7 completed |
-| Guided Cisco troubleshooting tickets | 6/6 completed |
-| Guided Linux and Wireshark troubleshooting tickets | 6/6 completed |
-| Independent Cisco troubleshooting tickets | 0/6 completed |
-| Independent Linux and Wireshark troubleshooting tickets | 0/6 completed |
-| Existing packet capture files | 17 collected |
-| Guided troubleshooting documentation | Prepared; final evidence review pending |
-| Supporting evidence publication | Pending final verification |
-| Repository organization | In progress |
+| Linux network infrastructure | Completed |
+| Cisco enterprise-style topology | Completed |
+| Linux private dual-stack configuration | Completed |
+| Cisco dual-stack known-good baseline | Verified and saved |
+| Foundational Wireshark exercises | 7 of 7 completed |
+| Guided Cisco troubleshooting tickets | 6 of 6 completed |
+| Guided Linux and Wireshark tickets | 6 of 6 completed |
+| Independent Cisco troubleshooting tickets | 6 deferred |
+| Independent Linux and Wireshark tickets | 6 deferred |
+| Original packet capture verification | 18 of 18 verified |
+| Verified packet records | 654 |
+| Numbered portfolio screenshot entries | 69 |
+| Corrected technical source documentation | Completed |
+| Supporting evidence publication | Pending |
+| Network monitoring implementation | Planned |
 
 ### Troubleshooting Ticket Summary
 
-| Ticket Category | Completed | Planned Total |
+| Ticket Category | Completed | Deferred |
 |---|---:|---:|
-| Guided Cisco | 6 | 6 |
-| Guided Linux and Wireshark | 6 | 6 |
+| Guided Cisco | 6 | 0 |
+| Guided Linux and Wireshark | 6 | 0 |
 | Independent Cisco | 0 | 6 |
 | Independent Linux and Wireshark | 0 | 6 |
-| Total | 12 | 24 |
+| **Total** | **12** | **12** |
 
-The seven foundational packet analysis exercises are documented separately and are not included in the troubleshooting ticket totals.
+### Overall Completed Activities
 
-The guided troubleshooting phase is complete.
+| Activity Category | Completed |
+|---|---:|
+| Foundational packet-analysis exercises | 7 |
+| Guided Cisco troubleshooting tickets | 6 |
+| Guided Linux and Wireshark troubleshooting tickets | 6 |
+| **Total documented exercises and tickets** | **19** |
 
-The independent troubleshooting phase and final supporting evidence publication remain pending.
+The 19 completed activities consist of seven foundational exercises and 12 guided troubleshooting tickets.
 
-## Scope and Limitations
+The foundational exercises are not classified as troubleshooting tickets.
+
+The independent troubleshooting phase is deferred.
+
+Final supporting evidence placement and publication verification remain pending.
+
+Network monitoring and advanced infrastructure extensions remain planned.
+
+---
+
+## Scope & Limitations
 
 This project was developed within a controlled homelab environment using virtualized Linux infrastructure and simulated Cisco networking equipment.
 
-The Linux environment includes configured virtual machines, operational network services, controlled troubleshooting scenarios, and captured network traffic.
+The Linux environment includes operational virtual machines, configured network services, controlled troubleshooting scenarios, and captured network traffic.
 
 The Cisco environment uses Cisco Packet Tracer rather than physical enterprise networking equipment.
+
+The Linux and Cisco environments operate separately.
 
 Guided troubleshooting tickets represent completed structured learning exercises.
 
 Independent troubleshooting tickets are documented separately as they are completed.
 
-The project does not represent professional production infrastructure administration, enterprise network deployment, or commercial incident response engagements.
+The project does not represent professional production infrastructure administration, commercial enterprise network deployment, or professional incident response engagements.
 
 Packet capture findings are interpreted within the scope of the available capture data and correlated system information.
 
-Successful remediation verification establishes the observed restoration of the tested functionality rather than comprehensive validation of infrastructure security or reliability.
+Successful remediation verification establishes the observed restoration of the tested functionality rather than comprehensive validation of infrastructure security, performance, or reliability.
 
-The repository is actively maintained as additional troubleshooting tickets, verified evidence, and technical documentation are completed.
+Original packet capture files remain unmodified.
+
+Technical evidence verification does not independently establish that every capture is suitable for unrestricted public disclosure.
+
+The corrected technical source documentation and screenshot descriptions have undergone technical review.
+
+Final supporting evidence placement and GitHub publication verification remain pending.
+
+The repository will continue to be maintained as additional troubleshooting tickets, verified evidence, and technical documentation are completed.
