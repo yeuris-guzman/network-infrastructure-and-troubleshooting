@@ -151,6 +151,8 @@ The local resolver cache was flushed during controlled capture generation after 
 
 Flushing the local cache does not necessarily clear upstream resolver caches.
 
+A and AAAA records identify the address family of the requested records, not necessarily the address family used to transport the DNS query.
+
 ### Diagnostic Use Case
 
 Distinguish between:
@@ -317,7 +319,11 @@ ssh -o PasswordAuthentication=no labadmin@192.168.50.20
 
 This disables password authentication for the specified client invocation.
 
+Disabling password authentication does not, by itself, restrict authentication exclusively to public-key authentication or establish which authentication method was successfully used.
+
 Verbose client diagnostics and server authentication logs provide additional evidence of the authentication method actually used.
+
+A successful public-key authentication event can be confirmed through an appropriate client diagnostic message or corresponding server-side authentication log.
 
 ---
 
@@ -417,6 +423,10 @@ Exact-port filtering avoids unintended substring matches, such as `grep ':80'` a
 | Connection timeout | Traffic may be silently filtered, lost, or otherwise unanswered. |
 
 The lab reproduced timeout, connection-refused, and successful connection conditions through controlled firewall and listener changes.
+
+A TCP reset alone does not establish whether a destination port is closed or whether a firewall or another network component actively rejected the connection.
+
+A successful TCP connection to a service port does not independently establish that the expected application protocol is functioning correctly.
 
 These results provide diagnostic clues rather than definitive root-cause identification without supporting evidence.
 
@@ -634,7 +644,9 @@ sudo ufw allow from 192.168.50.10 to any port 8080 proto tcp
 
 This rule was used during a controlled TCP connectivity exercise.
 
-After the traffic was permitted, Server02 returned a TCP reset because no application was listening on the destination port.
+After the traffic was permitted, Server02 returned a TCP reset under the documented condition in which no application was listening on the destination port.
+
+The absence of a listener was established through the controlled test configuration and supporting diagnostics, not solely from the TCP reset.
 
 The temporary rule was removed after testing.
 
@@ -943,7 +955,7 @@ sudo tcpdump -nni enp0s8 'host 192.168.50.10 and tcp port 80'
 
 This restricts the capture to TCP/80 traffic involving Server01.
 
-### Save the Foundational HTTP Capture
+### Historical HTTP Capture Generation
 
 The original Linux Command Reference documents:
 
@@ -952,6 +964,10 @@ sudo tcpdump -nni enp0s8 'host 192.168.50.10 and tcp port 80' -c 10 -w ~/lab-htt
 ```
 
 This saves the documented HTTP traffic capture to a PCAP file.
+
+The historical `lab-http.pcap` has not been established as identical to the subsequently supplied foundational HTTP capture.
+
+The original capture statistics remain historical observations and should not be attributed to a different capture solely because the protocol and packet count are similar.
 
 ### Save the Foundational DNS Capture
 
@@ -970,6 +986,10 @@ sudo tcpdump -nn -r ~/lab-http.pcap
 sudo tcpdump -nn -r ~/lab-http.pcap 'tcp dst port 80'
 ```
 
+These commands reference the historically documented capture filename.
+
+They do not establish that the original file is present in the current evidence collection.
+
 ### tcpdump Options and Filters
 
 | Option or Filter | Purpose |
@@ -986,6 +1006,28 @@ sudo tcpdump -nn -r ~/lab-http.pcap 'tcp dst port 80'
 | `tcp port` | Match TCP traffic involving the specified port. |
 | `tcp src port` | Match the specified TCP source port. |
 | `tcp dst port` | Match the specified TCP destination port. |
+
+### Raw Packet Capture Verification
+
+The verified Homelab 2 packet capture collection includes:
+
+| Capture Category | PCAP Files | Verified Packets |
+|---|---:|---:|
+| Foundational packet analysis | 7 | 46 |
+| Guided troubleshooting tickets | 11 | 608 |
+| **Total** | **18** | **654** |
+
+All 18 supplied PCAP files were checked for packet-record integrity and packet counts during the portfolio evidence audit.
+
+The original capture files were preserved without modification.
+
+Historical tcpdump kernel-drop statistics cannot be independently reconstructed from the packet records in the supplied classic PCAP files.
+
+The verified capture collection supports the documented foundational exercises and guided troubleshooting tickets.
+
+Packet capture verification does not represent additional completed independent troubleshooting tickets.
+
+Verification of packet-record integrity does not independently establish that every capture is suitable for unrestricted public distribution.
 
 ### Diagnostic Use Case
 
@@ -1119,6 +1161,8 @@ Temporary diagnostic listeners and firewall permissions should be removed when t
 Packet captures, configuration files, and diagnostic logs should be reviewed for sensitive information before being shared or published.
 
 No passwords, private keys, password hashes, or authentication secrets are reproduced in this reference.
+
+The documented activities were performed within a controlled homelab environment and do not represent production infrastructure administration or production incident response.
 
 ---
 
