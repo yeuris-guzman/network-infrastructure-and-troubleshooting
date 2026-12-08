@@ -16,9 +16,15 @@
 | Root Cause | Destination Private Network Interface Down |
 | Tools | Linux CLI, iproute2, ping, tcpdump, Wireshark |
 
-This guided troubleshooting exercise demonstrates structured investigation of a local IPv4 connectivity failure despite valid route selection.
+This guided troubleshooting ticket demonstrates structured investigation of a local IPv4 connectivity failure despite valid route selection.
 
 The investigation combines Linux connectivity testing, route inspection, neighbor-table analysis, ARP packet analysis, destination interface inspection, corrective interface restoration, and post-resolution connectivity verification.
+
+Server02's private network interface was identified as down, preventing Server01 from resolving the destination MAC address through ARP.
+
+Restoring the affected interface reestablished successful ARP resolution and ICMP communication between the two virtual machines.
+
+Subsequent raw packet capture verification confirmed three unanswered broadcast ARP requests during the failure and eight packets demonstrating successful ARP and ICMP communication following the repair.
 
 ---
 
@@ -44,7 +50,7 @@ The investigation combines Linux connectivity testing, route inspection, neighbo
 | Packet Capture Tool | tcpdump |
 | Packet Analysis Tool | Wireshark |
 
-The source MAC address follows the foundational lab documentation. Its presence in individual INC-005 packets requires original capture verification.
+Both MAC addresses were directly verified in the supplied original packet captures.
 
 Both virtual machines reside on the same private IPv4 subnet.
 
@@ -66,7 +72,7 @@ Server01 could no longer communicate with Server02 at the following IPv4 address
 
 ICMP connectivity tests failed, and services hosted on Server02 appeared unreachable.
 
-The troubleshooting objectives were to:
+### Troubleshooting Objectives
 
 - Establish the local connectivity failure.
 - Verify route selection.
@@ -130,11 +136,11 @@ Destination Host Unreachable
 
 The connectivity test reported 100% packet loss.
 
-The exact original ping packet-count option is not specified in the primary source.
-
 The Destination Host Unreachable message represents host-level diagnostic evidence.
 
-It must not be interpreted as an ICMP Destination Unreachable packet observed in the saved failure capture because the original guided documentation explicitly states that the failure capture contained no ICMP traffic.
+It must not be interpreted as an ICMP Destination Unreachable packet observed in the saved failure capture.
+
+Direct inspection of the supplied failure PCAP confirmed that it contains three ARP requests and no ICMP packets.
 
 For similar incidents, IP addressing, subnet configuration, and interface state should also be verified before proceeding with additional network diagnostics.
 
@@ -154,10 +160,10 @@ ip route get 192.168.50.20
 
 | Component | Purpose |
 |---|---|
-| `ip` | Inspect or manage Linux networking configuration |
-| `route` | Access routing information |
-| `get` | Determine the selected route for a destination |
-| `192.168.50.20` | Specify the affected destination |
+| ip | Inspect or manage Linux networking configuration |
+| route | Access routing information |
+| get | Determine the selected route for a destination |
+| 192.168.50.20 | Specify the affected destination |
 
 The command continued to identify a valid direct route through enp0s8.
 
@@ -167,6 +173,7 @@ The command continued to identify a valid direct route through enp0s8.
 |---|---|
 | Destination | 192.168.50.20 |
 | Selected Interface | enp0s8 |
+| Source IPv4 Address | 192.168.50.10 |
 | Route Type | Direct local route |
 | Destination Subnet | 192.168.50.0/24 |
 | Route Selection | Appropriate |
@@ -177,7 +184,7 @@ This established that the documented route selection was appropriate for the des
 
 However, a valid route does not establish that the destination interface is operational or that its MAC address can be resolved.
 
-The complete original route command output is not reproduced because the primary source does not provide a complete command transcript.
+The complete original route command output is not reconstructed as an exact transcript.
 
 ---
 
@@ -193,10 +200,10 @@ ip neigh show 192.168.50.20
 
 | Component | Purpose |
 |---|---|
-| `ip` | Inspect or manage Linux networking configuration |
-| `neigh` | Access the neighbor table |
-| `show` | Display neighbor entries |
-| `192.168.50.20` | Identify the affected neighbor |
+| ip | Inspect or manage Linux networking configuration |
+| neigh | Access the neighbor table |
+| show | Display neighbor entries |
+| 192.168.50.20 | Identify the affected neighbor |
 
 ### Documented Neighbor State
 
@@ -225,12 +232,13 @@ The neighbor state alone did not establish why ARP communication was failing.
 
 ARP and ICMP traffic was captured on Server01 using tcpdump and analyzed in Wireshark.
 
-The original guided troubleshooting document confirms the use of tcpdump but does not specify the exact capture command.
+The original guided troubleshooting document confirms the use of tcpdump but does not specify the complete capture command.
 
 ### Documented ARP Request
 
 ```text
-Who has 192.168.50.20? Tell 192.168.50.10
+Who has 192.168.50.20?
+Tell 192.168.50.10
 ```
 
 The failure capture contained three broadcast ARP requests.
@@ -239,11 +247,12 @@ No corresponding ARP reply was observed.
 
 The original guided documentation also establishes that the failure capture contained no ICMP traffic.
 
-### Documented Packet Findings
+### Verified Packet Findings
 
 | Verification Item | Result |
 |---|---|
 | ARP Sender IPv4 Address | 192.168.50.10 |
+| ARP Sender MAC Address | 08:00:27:5f:d0:27 |
 | ARP Target IPv4 Address | 192.168.50.20 |
 | ARP Request Delivery Type | Broadcast |
 | ARP Requests | 3 |
@@ -251,13 +260,11 @@ The original guided documentation also establishes that the failure capture cont
 | ARP Target Hardware Address | 00:00:00:00:00:00 |
 | ICMP Packets | 0 |
 
-The all-zero ARP target hardware address is explicitly documented in the description of portfolio screenshot #14.
-
 These observations established that Server01 was attempting to resolve the destination MAC address but could not complete ARP resolution within the captured interval.
 
 Without a usable neighbor mapping, normal unicast ICMP Echo Requests could not be delivered to Server02 through the intended Ethernet path.
 
-The exact internal Linux packet queuing, retry, and disposal behavior is not established by the documented capture observations.
+The exact internal Linux packet queuing, retry, and disposal behavior is not established by the captured packets.
 
 ---
 
@@ -288,15 +295,16 @@ This provided the host-level evidence necessary to establish the underlying caus
 
 Unanswered ARP requests alone would not have been sufficient to establish that the destination interface was down.
 
-Other conditions could produce similar packet-level symptoms, including:
+Other conditions could produce similar packet observations, including:
 
+- Incorrect destination IPv4 addressing.
 - An unavailable destination host.
-- Incorrect virtual network attachment.
-- A disconnected network link.
-- Incorrect destination IPv4 configuration.
-- Other local Layer 2 connectivity problems.
+- Incorrect virtual network configuration.
+- Ethernet connectivity problems.
+- VLAN membership mismatches in switched environments.
+- Other Layer 2 communication restrictions.
 
-Destination interface inspection established the actual root cause in this controlled exercise.
+The documented destination interface inspection established the specific cause in this controlled homelab.
 
 ---
 
@@ -306,127 +314,77 @@ Destination interface inspection established the actual root cause in this contr
 
 Server02's private network interface, enp0s8, was down.
 
-As a result, Server01 could not successfully resolve 192.168.50.20 to Server02's MAC address through ARP.
+Server01 retained a valid direct route toward 192.168.50.20 through its own enp0s8 interface.
 
-Server01 retained an appropriate direct route toward the destination, but the destination interface was unavailable.
+However, Server02 could not respond to the required ARP requests through its unavailable private network interface.
 
-This prevented normal local IPv4 communication between the two servers.
+Consequently, Server01 could not establish a usable IPv4-to-MAC address mapping for Server02.
 
-### Supporting Evidence
+Normal unicast IPv4 communication between the hosts could not proceed through the intended private network.
 
-- Server01 could not successfully ping Server02.
-- Linux reported Destination Host Unreachable.
-- The connectivity test reported 100% packet loss.
-- Route selection remained valid through enp0s8.
-- The destination neighbor entry was marked FAILED.
-- Three broadcast ARP requests received no replies.
-- No ICMP traffic was present in the failure capture.
-- Server02's private interface was identified as down.
-- Restoring the interface enabled successful ARP resolution.
-- ICMP communication resumed after the repair.
-
-### Root Cause Classification
-
-| Category | Finding |
-|---|---|
-| IPv4 Route Selection | Operational |
-| Destination Neighbor Resolution | Failed |
-| ARP Request Transmission | Observed |
-| ARP Reply Reception | Unsuccessful |
-| Destination Interface Availability | Failed |
-| Local IPv4 Communication | Unavailable |
-| Primary Root Cause | Destination private interface down |
-
-The combined host-level and packet-level evidence established that the documented failure was caused by destination interface unavailability rather than incorrect route selection.
-
-The exercise does not establish that Server02's external NAT interface or every application service was unavailable.
-
----
-
-## 5. Route Selection and Neighbor Resolution
-
-Linux uses routing information to determine the appropriate path toward an IPv4 destination.
-
-For a destination located on a directly connected Ethernet subnet, the selected route normally identifies the outgoing interface without requiring a default gateway.
-
-However, Ethernet delivery also requires an appropriate destination MAC address.
-
-### Communication Requirements
-
-| Requirement | Purpose |
-|---|---|
-| Valid IPv4 Configuration | Establish the local addressing context |
-| Appropriate Route | Determine the selected outgoing path |
-| Operational Interface | Enable communication through the selected network attachment |
-| Usable Neighbor Mapping | Identify the required destination hardware address |
-| Successful Packet Delivery | Establish communication with the destination |
-
-A valid route alone does not guarantee that every other communication requirement is satisfied.
-
-### Documented Failure Relationship
+### Failure Sequence
 
 ```text
-Valid direct IPv4 route
+Server02 enp0s8 down
           |
           v
-Correct outgoing interface selected
+Server01 sends ARP requests
           |
           v
-Destination MAC address required
-          |
-          v
-Repeated ARP requests
-          |
-          v
-No ARP reply
+No ARP reply observed
           |
           v
 Neighbor resolution fails
           |
           v
-Normal local IPv4 communication fails
+Normal IPv4 delivery fails
+          |
+          v
+Ping reports unreachable
 ```
 
-This conceptual flow illustrates the documented relationship between route selection and unsuccessful neighbor resolution.
+### Supporting Evidence
 
-It does not establish exact internal kernel packet-processing behavior.
+- Server01 reported Destination Host Unreachable.
+- The connectivity test reported 100% packet loss.
+- Server01 retained a valid direct route through enp0s8.
+- The destination neighbor entry was FAILED.
+- The failure PCAP contained three broadcast ARP requests.
+- No corresponding ARP reply appeared in the failure capture.
+- No ICMP packets appeared in the failure capture.
+- Server02's private interface was identified as down.
+- Restoring the interface reestablished successful ARP communication.
+- ICMP Echo Request/Reply exchanges resumed after the repair.
 
----
+### Root Cause Classification
 
-## 6. Linux Neighbor-State Interpretation
-
-Linux maintains neighbor information for directly reachable network-layer destinations.
-
-For IPv4 communication over Ethernet, this information includes IPv4-to-MAC address associations established through ARP.
-
-### Common Linux Neighbor States
-
-| State | General Meaning |
+| Category | Finding |
 |---|---|
-| INCOMPLETE | Neighbor resolution has not yet completed |
-| REACHABLE | Neighbor reachability has recently been confirmed |
-| STALE | A usable mapping exists, but recent reachability confirmation is unavailable |
-| DELAY | Reachability probing is delayed while additional confirmation may occur |
-| PROBE | Neighbor reachability is being actively investigated |
-| FAILED | Neighbor resolution or reachability verification has failed |
-| PERMANENT | A manually configured entry is retained without ordinary dynamic expiration |
-| NOARP | The entry does not require ordinary neighbor validation |
+| Source Route Selection | Appropriate |
+| Destination Interface | Down |
+| Local Neighbor Resolution | Failed |
+| ARP Request Transmission | Observed |
+| ARP Reply Reception | Not observed |
+| IPv4 Connectivity | Unavailable |
+| Primary Root Cause | Destination interface down |
 
-These states provide supplementary Linux networking context.
+### Evidence Limitation
 
-Only the FAILED neighbor state is explicitly established during the original failure investigation.
+The failure PCAP establishes unsuccessful ARP resolution during the captured interval.
 
-The exact sequence of internal neighbor-state transitions before and after the repair is not established by the primary source.
+It does not independently establish the administrative or operational state of Server02's interface.
 
-Successful ARP resolution after repair does not independently establish that a specific post-resolution neighbor state was observed in command output.
+That conclusion is supported by the original guided troubleshooting documentation and the successful recovery following interface restoration.
 
 ---
 
-## 7. Resolution
+## 5. Resolution
 
-The affected private network interface was restored on Server02.
+Server02's private network interface was restored.
 
 ### Documented Corrective Command
+
+On Server02:
 
 ```bash
 sudo ip link set enp0s8 up
@@ -436,1248 +394,2463 @@ sudo ip link set enp0s8 up
 
 | Component | Purpose |
 |---|---|
-| `sudo` | Execute with elevated privileges |
-| `ip` | Manage Linux networking configuration |
-| `link` | Access network interface information and settings |
-| `set` | Modify interface attributes |
-| `enp0s8` | Specify the affected private network interface |
-| `up` | Administratively enable the interface |
+| sudo | Execute with authorized elevated privileges |
+| ip | Manage Linux networking configuration |
+| link | Access network interface configuration |
+| set | Modify the specified interface |
+| enp0s8 | Identify the affected interface |
+| up | Enable the interface administratively |
 
-The command restored the administrative state of the affected interface.
+The original guided troubleshooting document confirms that the interface returned to the UP state with its expected IPv4 address:
 
-Subsequent verification established that the interface returned to the UP state with its expected IPv4 address.
+```text
+192.168.50.20/24
+```
+
+### Why This Corrected the Failure
+
+Restoring the destination interface allowed Server02 to resume communication over the private virtual network.
+
+Server02 could subsequently receive and respond to ARP requests for its IPv4 address.
+
+Server01 could obtain the destination MAC address required for normal unicast IPv4 delivery.
+
+Successful ICMP communication resumed.
+
+### Before-and-After Comparison
+
+| Attribute | Before | After |
+|---|---|---|
+| Server02 Interface | Down | UP |
+| Server01 Route | Valid | Valid |
+| ARP Resolution | Failed | Successful |
+| Destination MAC Resolution | Unsuccessful | Successful |
+| ICMP Communication | Failed | Successful |
+| Local IPv4 Connectivity | Unavailable | Restored |
 
 ### Resolution Scope
 
-The documented corrective action targeted the affected private network interface.
+The documented corrective action restored the affected interface.
 
 The original guided troubleshooting document does not establish additional corrective actions involving:
 
-- Static route modifications.
-- Default gateway modifications.
-- Static ARP entries.
-- Neighbor-table flushing.
-- Firewall configuration changes.
+- Routing table modifications.
+- Default gateway changes.
+- Static neighbor entries.
+- Firewall rule changes.
 - Netplan configuration changes.
-- VirtualBox network attachment changes.
-- System reboot.
+- Network service restarts.
+- VirtualBox network adapter reconfiguration.
+- Operating system restart.
 
-No additional corrective actions are attributed to the original exercise.
+No additional corrective actions are attributed to the original guided ticket.
 
-### Configuration Persistence
-
-The ip link command modifies the interface's runtime administrative state.
-
-The original exercise verifies successful interface and connectivity restoration during the lab session.
-
-It does not establish that a persistent network configuration change was implemented or that the repaired state was independently tested across a reboot.
+The command changes the interface's runtime administrative state. It does not independently establish persistent network configuration across future system restarts.
 
 ---
 
-## 8. Post-Resolution Interface Verification
+## 6. Post-Resolution Verification
 
-Following the corrective action, Server02's private interface was inspected.
+Following the interface restoration, the original guided documentation confirms that:
 
-### Documented Interface Configuration
+- Server02's enp0s8 interface returned to the UP state.
+- Server02 retained its expected IPv4 address.
+- Server01 successfully resolved Server02 through ARP.
+- Server02 responded with its MAC address.
+- ICMP Echo Request/Reply communication resumed.
+- Ping communication between the hosts succeeded.
+- Wireshark confirmed restored ARP and IPv4/ICMP communication.
 
-| Parameter | Result |
+### Verified Destination Mapping
+
+| Parameter | Value |
 |---|---|
-| Device | Server02 |
-| Interface | enp0s8 |
-| Interface State | UP |
-| IPv4 Address | 192.168.50.20/24 |
-| Private Network | labnet |
-
-The original guided troubleshooting document establishes that enp0s8 returned to the UP state with its expected IPv4 address.
-
-The exact complete interface verification command and output are not reproduced because the primary source does not provide a complete command transcript.
-
-### Administrative and Operational State
-
-Administrative interface state and operational connectivity are distinct concepts.
-
-An administratively enabled interface does not independently guarantee that:
-
-- The underlying network link is operational.
-- The interface is attached to the correct network.
-- The expected destination is reachable.
-- Neighbor resolution succeeds.
-- Application services are available.
-
-The subsequent successful ARP and ICMP exchanges provided additional evidence that local communication was restored.
-
----
-
-## 9. Post-Resolution ARP Verification
-
-After restoring Server02's private interface, ARP and ICMP traffic was captured again.
-
-The original guided troubleshooting document establishes successful ARP request/reply communication.
-
-### Documented Destination MAC Address
-
-```text
-08:00:27:d3:71:b3
-```
-
-Server02 responded with its MAC address, allowing Server01 to resolve the required destination hardware address.
-
-### Documented ARP Verification Results
-
-| Verification Item | Result |
-|---|---|
-| ARP Request | Observed |
-| ARP Reply | Observed |
-| Resolved IPv4 Address | 192.168.50.20 |
-| Resolved MAC Address | 08:00:27:d3:71:b3 |
-| Neighbor Resolution | Successful |
-| Original ARP Failure | Resolved |
-
-### Conceptual ARP Communication Flow
-
-```text
-Server01                         Server02
-192.168.50.10                    192.168.50.20
-
-    ARP Request -------------------->
-    Who has 192.168.50.20?
-
-        <------------------- ARP Reply
-        192.168.50.20 is at
-        08:00:27:d3:71:b3
-
-    Destination MAC resolved
-```
-
-This diagram illustrates the documented ARP request/reply relationship.
-
-It does not reproduce exact frame lengths, timestamps, complete packet headers, or the entire successful capture inventory.
-
----
-
-## 10. Post-Resolution ICMP Verification
-
-Following successful ARP resolution, ICMP Echo Request and Echo Reply communication resumed between the two servers.
-
-The original guided troubleshooting document establishes that subsequent ping communication succeeded.
-
-### Documented ICMP Verification Results
-
-| Verification Item | Result |
-|---|---|
-| Source Device | Server01 |
-| Destination Device | Server02 |
-| Source IPv4 Address | 192.168.50.10 |
 | Destination IPv4 Address | 192.168.50.20 |
-| ICMP Echo Requests | Observed |
-| ICMP Echo Replies | Observed |
-| Subsequent Ping | Successful |
+| Destination MAC Address | 08:00:27:d3:71:b3 |
+| Neighbor Resolution | Successful |
+| ICMP Communication | Successful |
+
+The supplied successful packet capture independently confirms the successful ARP and ICMP exchanges.
+
+### Verification Results
+
+| Verification Item | Result |
+|---|---|
+| Interface Restoration | Documented |
+| Expected IPv4 Configuration | Verified in original documentation |
+| Initial ARP Request | Observed |
+| Initial ARP Reply | Observed |
+| ICMP Echo Requests | 2 observed |
+| ICMP Echo Replies | 2 observed |
+| Additional Reverse ARP Exchange | Observed |
 | Local IPv4 Connectivity | Restored |
 
-The exact number of successful ICMP exchanges, complete ping statistics, and packet-specific response intervals are not explicitly established by the primary source.
+The successful ping and packet observations establish restored IPv4 reachability between the two hosts under the tested conditions.
 
-### Conceptual ICMP Communication Flow
-
-```text
-Server01                         Server02
-192.168.50.10                    192.168.50.20
-
-    ICMP Echo Request ------------->
-
-        <------------- ICMP Echo Reply
-
-    Local IPv4 connectivity restored
-```
-
-The successful ARP and ICMP exchanges establish restored local Layer 2 and Layer 3 communication within the documented lab scope.
-
-Successful ping communication does not independently establish the availability of every application service hosted on Server02.
+They do not independently establish the availability of every application service hosted on Server02.
 
 ---
 
-## 11. Wireshark Failure Capture Analysis
+## 7. Verified Raw Packet Captures
 
-The original guided troubleshooting document establishes three unanswered broadcast ARP requests during the failure condition.
+Two original packet captures were supplied for this guided troubleshooting ticket.
 
-### Source-Confirmed Failure Capture Inventory
+### Failure Capture
 
-| Protocol or Event | Documented Count |
-|---|---|
-| Broadcast ARP Requests | 3 |
-| ARP Replies | 0 |
-| ICMP Packets | 0 |
+Actual supplied filename:
 
-### Documented ARP Address Information
+`Scenario_05_Host_Reachability_Failure(1).pcap`
+
+### Success Capture
+
+Actual supplied filename:
+
+`Scenario_05_Host_Reachability_Success(1).pcap`
+
+### Capture Comparison
+
+| Attribute | Failure | Success |
+|---|---|---|
+| File Format | Classic PCAP | Classic PCAP |
+| File Size | 198 bytes | 748 bytes |
+| Packet Records | 3 | 8 |
+| ARP Requests | 3 | 2 |
+| ARP Replies | 0 | 2 |
+| ICMP Echo Requests | 0 | 2 |
+| ICMP Echo Replies | 0 | 2 |
+| Capture Duration | 2.087242 s | 5.277398 s |
+| Neighbor Resolution | Unsuccessful | Successful |
+| IPv4 Communication | Not observed | Successful ICMP |
+
+### Evidence Integrity
+
+All 11 packet records across both supplied captures were directly inspected during subsequent portfolio verification.
+
+All packet records were complete, with matching captured and original frame lengths.
+
+Both original supplied PCAPs were preserved without modification.
+
+Their corresponding copies in the corrected master archive are byte-identical to the supplied files.
+
+Byte-for-byte equivalence with separately retained historical capture files has not been established.
+
+The complete original commands used to save the supplied captures are not independently established.
+
+---
+
+## 8. Verified Failure Capture Analysis
+
+The supplied failure capture contains three Ethernet ARP request frames.
+
+All three requests originated from Server01 and targeted Server02's IPv4 address.
+
+### Complete Failure Packet Sequence
+
+| Frame | Relative Time | Frame Length | Event |
+|---|---|---|---|
+| 1 | 0.000000 s | 42 bytes | Broadcast ARP Request |
+| 2 | 1.064326 s | 42 bytes | Broadcast ARP Request |
+| 3 | 2.087242 s | 42 bytes | Broadcast ARP Request |
+
+### Verified Ethernet Fields
+
+All three failure frames contain the following Ethernet fields:
 
 | Field | Value |
 |---|---|
-| Ethernet Destination | ff:ff:ff:ff:ff:ff |
-| ARP Sender IPv4 Address | 192.168.50.10 |
-| ARP Target IPv4 Address | 192.168.50.20 |
-| ARP Target Hardware Address | 00:00:00:00:00:00 |
+| Source MAC | 08:00:27:5f:d0:27 |
+| Destination MAC | ff:ff:ff:ff:ff:ff |
+| EtherType | 0x0806 |
+| Encapsulated Protocol | ARP |
 
-The Ethernet broadcast destination and the all-zero ARP target hardware address serve different purposes.
+The Ethernet destination is the broadcast MAC address.
 
-The Ethernet destination identifies broadcast delivery across the local Ethernet network.
+This allows the request to be distributed within the applicable local Ethernet broadcast domain.
 
-The ARP target hardware address represents the unknown hardware address being resolved.
+### Verified ARP Fields
 
-### Conceptual Failure Sequence
-
-```text
-Server01                         Server02
-192.168.50.10                    192.168.50.20
-                                 enp0s8 DOWN
-
-    Broadcast ARP Request --------->
-
-    No reply
-
-    Broadcast ARP Request --------->
-
-    No reply
-
-    Broadcast ARP Request --------->
-
-    No reply
-
-    Neighbor resolution unsuccessful
-```
-
-The three ARP requests are explicitly supported by the original guided troubleshooting document.
-
-Exact packet timestamps, frame lengths, retry intervals, Ethernet padding, and complete header values require original PCAP verification.
-
----
-
-## 12. Wireshark Successful Capture Analysis
-
-After the affected interface was restored, the original guided troubleshooting document establishes successful ARP request/reply communication followed by ICMP Echo Request/Reply pairs.
-
-### Source-Confirmed Successful Communication
-
-| Event | Documented Result |
+| Field | Value |
 |---|---|
-| ARP Request | Observed |
-| ARP Reply | Observed |
-| Destination MAC Resolution | Successful |
-| ICMP Echo Request | Observed |
-| ICMP Echo Reply | Observed |
-| Local IPv4 Communication | Restored |
-
-### Conceptual Successful Sequence
-
-```text
-Server01                         Server02
-192.168.50.10                    192.168.50.20
-                                 enp0s8 UP
-
-    ARP Request -------------------->
-
-        <------------------- ARP Reply
-
-    ICMP Echo Request -------------->
-
-        <-------------- ICMP Echo Reply
-
-    Successful local communication
-```
-
-This conceptual sequence represents the documented successful ARP and ICMP communication.
-
-It does not establish the exact number or ordering of every packet in the successful capture.
-
-### Historical Supplementary Capture Analysis
-
-The original repository Markdown included additional packet-specific analysis describing:
-
-- An eight-packet successful capture.
-- Initial broadcast ARP resolution.
-- Two ICMP Echo Request/Reply pairs.
-- Directional packet inventories.
-- Individual frame lengths.
-- ICMP identifier and sequence-number values.
-- ICMP payload comparisons.
-- Packet timing measurements.
-- An additional reverse-direction unicast ARP exchange.
-
-These details remain historical supplementary observations pending original PCAP verification.
-
-The primary source independently supports successful ARP and ICMP communication but does not explicitly establish every additional packet-specific observation.
-
----
-
-## 13. ARP Protocol Analysis
-
-Address Resolution Protocol (ARP) provides IPv4-to-hardware address resolution on applicable local networks.
-
-For IPv4 communication over Ethernet, ARP commonly establishes the destination MAC address required for local frame delivery.
-
-### Standard Ethernet and ARP Fields
-
-| Field | Standard Value or Purpose |
-|---|---|
-| Ethernet EtherType for ARP | 0x0806 |
-| ARP Hardware Type for Ethernet | 1 |
-| ARP Protocol Type for IPv4 | 0x0800 |
+| Hardware Type | 1 — Ethernet |
+| Protocol Type | 0x0800 — IPv4 |
 | Hardware Address Length | 6 bytes |
 | Protocol Address Length | 4 bytes |
-| ARP Request Operation | 1 |
-| ARP Reply Operation | 2 |
-| Sender Hardware Address | Hardware address of the sender |
-| Sender Protocol Address | IPv4 address of the sender |
-| Target Hardware Address | Target hardware address when known or applicable |
-| Target Protocol Address | IPv4 address associated with the target |
-
-These values describe standard Ethernet/IPv4 ARP protocol structure.
-
-Their inclusion does not independently establish the complete captured field inventory of every INC-005 packet.
+| Operation Code | 1 — Request |
+| Sender Hardware Address | 08:00:27:5f:d0:27 |
+| Sender Protocol Address | 192.168.50.10 |
+| Target Hardware Address | 00:00:00:00:00:00 |
+| Target Protocol Address | 192.168.50.20 |
 
 ### ARP Request Interpretation
 
-A conventional broadcast ARP request asks which local endpoint owns a specified IPv4 address.
-
-The request normally includes:
-
-- The sender's hardware address.
-- The sender's IPv4 address.
-- The target IPv4 address.
-- A target hardware address that may be unknown and represented by zeros.
-
-### ARP Reply Interpretation
-
-An ARP reply provides the relevant hardware address associated with the requested protocol address.
-
-The original guided troubleshooting document establishes that Server02 responded with:
-
 ```text
-08:00:27:d3:71:b3
+Who has 192.168.50.20?
+Tell 192.168.50.10
 ```
 
-This successful resolution enabled subsequent normal unicast IPv4 communication between the two lab servers.
+Server01 advertised its own IPv4 and MAC addresses while requesting the hardware address associated with Server02's IPv4 address.
+
+The all-zero target hardware field indicates that the request is seeking the target hardware address.
+
+The Ethernet broadcast destination and ARP target hardware field represent separate protocol fields.
+
+### Failure Communication Flow
+
+```text
+Server01             Server02
+192.168.50.10        192.168.50.20
+
+ARP Request 1 -------------->
+             No reply observed
+
+ARP Request 2 -------------->
+             No reply observed
+
+ARP Request 3 -------------->
+             No reply observed
+```
+
+The arrows summarize the intended destination of the ARP requests. The actual Ethernet destination of each request was broadcast.
+
+### Failure Capture Findings
+
+- Three broadcast ARP requests were observed.
+- All three targeted 192.168.50.20.
+- No ARP replies were captured.
+- No ICMP Echo Requests were captured.
+- No ICMP Echo Replies were captured.
+- No ICMP Destination Unreachable packets were captured.
+- No IPv4 packets were captured.
+
+The capture establishes unsuccessful neighbor resolution during the recorded interval.
+
+It does not independently establish whether other unrelated traffic existed outside the capture scope.
 
 ---
 
-## 14. Ethernet Broadcast and Unicast Communication
+## 9. ARP Request Timing Analysis
 
-### Ethernet Broadcast
+### Verified Request Intervals
 
-The standard Ethernet broadcast destination is:
+| Interval | Duration |
+|---|---|
+| Frame 1 to Frame 2 | 1.064326 s |
+| Frame 2 to Frame 3 | 1.022916 s |
+| First to Last Frame | 2.087242 s |
+
+The observed ARP requests occurred approximately one second apart.
+
+These intervals are consistent with repeated attempts to resolve the destination hardware address.
+
+### Timing Limitations
+
+The supplied capture does not independently establish:
+
+- The complete Linux neighbor retry configuration.
+- The exact configured ARP retransmission timer.
+- The complete number of resolution attempts outside the capture.
+- The precise time at which the neighbor entry became FAILED.
+- The total duration of the original connectivity test.
+- The total incident or repair duration.
+
+The recorded intervals describe the supplied packet evidence rather than the complete operating system neighbor-resolution process.
+
+---
+
+## 10. Verified Success Capture Analysis
+
+The supplied successful capture contains eight packets demonstrating restored ARP and ICMP communication.
+
+### Complete Success Packet Sequence
+
+| Frame | Source | Destination | Event |
+|---|---|---|---|
+| 1 | Server01 | Broadcast | ARP Request |
+| 2 | Server02 | Server01 | ARP Reply |
+| 3 | Server01 | Server02 | ICMP Echo Request |
+| 4 | Server02 | Server01 | ICMP Echo Reply |
+| 5 | Server01 | Server02 | ICMP Echo Request |
+| 6 | Server02 | Server01 | ICMP Echo Reply |
+| 7 | Server02 | Server01 | Unicast ARP Request |
+| 8 | Server01 | Server02 | ARP Reply |
+
+### Verified Relative Timestamps
+
+| Frame | Relative Time | Frame Length |
+|---|---|---|
+| 1 | 0.000000 s | 42 bytes |
+| 2 | 0.000363 s | 60 bytes |
+| 3 | 0.000368 s | 98 bytes |
+| 4 | 0.000554 s | 98 bytes |
+| 5 | 1.003078 s | 98 bytes |
+| 6 | 1.003480 s | 98 bytes |
+| 7 | 5.277387 s | 60 bytes |
+| 8 | 5.277398 s | 42 bytes |
+
+### Verified Protocol Distribution
+
+| Protocol | Packet Count |
+|---|---|
+| ARP Requests | 2 |
+| ARP Replies | 2 |
+| ICMP Echo Requests | 2 |
+| ICMP Echo Replies | 2 |
+| Total | 8 |
+
+### Successful Communication Flow
+
+```text
+Server01             Server02
+192.168.50.10        192.168.50.20
+
+ARP Request ---------------->
+            <------ ARP Reply
+
+ICMP Echo Request ---------->
+            <----- Echo Reply
+
+ICMP Echo Request ---------->
+            <----- Echo Reply
+
+            <---- ARP Request
+ARP Reply ------------------>
+```
+
+The initial ARP request was broadcast.
+
+The additional reverse-direction ARP request was unicast.
+
+### Interpretation
+
+The initial ARP exchange established successful destination address resolution.
+
+Two ICMP Echo Request/Reply pairs subsequently demonstrated restored IPv4 communication.
+
+The final two frames established an additional successful ARP exchange initiated by Server02.
+
+The exact operating system neighbor-state transition associated with the additional ARP exchange is not independently established by the capture.
+
+---
+
+## 11. Initial Successful ARP Exchange
+
+### Frame 1 — Broadcast ARP Request
+
+| Field | Value |
+|---|---|
+| Ethernet Source | 08:00:27:5f:d0:27 |
+| Ethernet Destination | ff:ff:ff:ff:ff:ff |
+| ARP Operation | 1 — Request |
+| Sender IPv4 | 192.168.50.10 |
+| Sender MAC | 08:00:27:5f:d0:27 |
+| Target IPv4 | 192.168.50.20 |
+| Target MAC | 00:00:00:00:00:00 |
+| Captured Frame Length | 42 bytes |
+
+The initial successful ARP request contains the same essential sender and target fields as the requests in the failure capture.
+
+### Frame 2 — ARP Reply
+
+| Field | Value |
+|---|---|
+| Ethernet Source | 08:00:27:d3:71:b3 |
+| Ethernet Destination | 08:00:27:5f:d0:27 |
+| ARP Operation | 2 — Reply |
+| Sender IPv4 | 192.168.50.20 |
+| Sender MAC | 08:00:27:d3:71:b3 |
+| Target IPv4 | 192.168.50.10 |
+| Target MAC | 08:00:27:5f:d0:27 |
+| Captured Frame Length | 60 bytes |
+
+### ARP Reply Interpretation
+
+```text
+192.168.50.20 is at
+08:00:27:d3:71:b3
+```
+
+Server02 supplied its MAC address in response to Server01's request.
+
+The reply was transmitted directly to Server01's MAC address.
+
+### Troubleshooting Significance
+
+The initial successful ARP exchange establishes the key difference between the failure and success conditions.
+
+During the failure, Server01 repeatedly requested the destination MAC address without receiving a captured reply.
+
+Following the documented interface restoration, Server02 responded successfully.
+
+Normal IPv4 communication subsequently resumed.
+
+---
+
+## 12. Additional Reverse-Direction ARP Exchange
+
+The supplied successful capture contains a second ARP request/reply exchange in frames 7 and 8.
+
+Unlike the initial broadcast ARP request, this exchange was initiated by Server02 and used a unicast Ethernet destination.
+
+### Frame 7 — Unicast ARP Request
+
+| Field | Value |
+|---|---|
+| Ethernet Source | 08:00:27:d3:71:b3 |
+| Ethernet Destination | 08:00:27:5f:d0:27 |
+| ARP Operation | 1 — Request |
+| Sender IPv4 | 192.168.50.20 |
+| Sender MAC | 08:00:27:d3:71:b3 |
+| Target IPv4 | 192.168.50.10 |
+| Target MAC | 00:00:00:00:00:00 |
+| Captured Frame Length | 60 bytes |
+
+### Frame 8 — ARP Reply
+
+| Field | Value |
+|---|---|
+| Ethernet Source | 08:00:27:5f:d0:27 |
+| Ethernet Destination | 08:00:27:d3:71:b3 |
+| ARP Operation | 2 — Reply |
+| Sender IPv4 | 192.168.50.10 |
+| Sender MAC | 08:00:27:5f:d0:27 |
+| Target IPv4 | 192.168.50.20 |
+| Target MAC | 08:00:27:d3:71:b3 |
+| Captured Frame Length | 42 bytes |
+
+### Broadcast Versus Unicast ARP
+
+| Attribute | Initial Request | Additional Request |
+|---|---|---|
+| Frame | 1 | 7 |
+| Initiating Host | Server01 | Server02 |
+| Target Host | Server02 | Server01 |
+| Ethernet Delivery | Broadcast | Unicast |
+| ARP Target MAC | All zeros | All zeros |
+| Corresponding Reply | Frame 2 | Frame 8 |
+
+An ARP request does not necessarily use an Ethernet broadcast destination.
+
+A host can send a unicast ARP request to an already known hardware address, including during neighbor reachability verification.
+
+The observed reverse-direction request is consistent with this behavior.
+
+However, the packet alone does not establish the precise Linux neighbor-state transition, timer expiration, or internal reason that triggered the request.
+
+### Troubleshooting Significance
+
+The additional exchange confirms that both hosts successfully participated in ARP request/reply communication following the repair.
+
+It must not be omitted when describing the complete eight-packet successful capture.
+
+---
+
+## 13. Verified MAC Address Analysis
+
+### Endpoint Mapping
+
+| Device | IPv4 Address | MAC Address |
+|---|---|---|
+| Server01 | 192.168.50.10 | 08:00:27:5f:d0:27 |
+| Server02 | 192.168.50.20 | 08:00:27:d3:71:b3 |
+
+Both mappings were directly verified in the supplied packet captures.
+
+### Ethernet Broadcast Address
 
 ```text
 ff:ff:ff:ff:ff:ff
 ```
 
-Broadcast ARP requests are commonly used when the required destination hardware address is not known.
+This address identifies Ethernet broadcast delivery within the applicable broadcast domain.
 
-The documented failure capture contained three broadcast ARP requests.
+It is used in all three failure requests and the initial successful request.
 
-### Ethernet Unicast
+### All-Zero ARP Target Hardware Address
 
-Unicast Ethernet communication targets a particular destination hardware address.
+```text
+00:00:00:00:00:00
+```
 
-ARP requests may also be transmitted using unicast Ethernet destinations when applicable neighbor information is already available.
+This value appears in the ARP target hardware field of all captured ARP requests.
 
-An ARP request does not necessarily have to use an Ethernet broadcast destination.
+It does not represent the Ethernet broadcast destination.
 
-### Ethernet Destination and ARP Target Hardware Address
+The reverse-direction unicast ARP request demonstrates that an Ethernet frame can have a known unicast destination while its ARP target hardware field contains zeros.
 
-These fields belong to different protocol structures.
+### MAC Address Evidence Scope
 
-| Field | Purpose |
-|---|---|
-| Ethernet Destination MAC | Identify the intended link-layer frame recipient or broadcast destination |
-| ARP Target Hardware Address | Identify the target hardware address within the ARP message when applicable |
+The observed MAC addresses establish the endpoint mappings used in these supplied captures.
 
-A broadcast Ethernet destination can coexist with an all-zero ARP target hardware address.
-
-The all-zero ARP target hardware address is explicitly established in the original screenshot #14 description.
-
-The exact Ethernet and ARP header fields of the additional historical unicast ARP exchange require raw PCAP verification.
+They do not independently establish permanent hardware identity, physical device ownership, or current live interface configuration.
 
 ---
 
-## 15. Ethernet Frame Length and Padding Analysis
+## 14. Verified ICMP Analysis
 
-### Standard Ethernet/IPv4 ARP Message Structure
+The supplied successful capture contains four IPv4 ICMP packets.
 
-| Component | Standard Length |
+These packets form two Echo Request/Reply pairs.
+
+### Complete ICMP Packet Summary
+
+| Frame | Direction | Type | Code | ID | Seq |
+|---|---|---|---|---|---|
+| 3 | Server01 to Server02 | 8 | 0 | 1961 | 1 |
+| 4 | Server02 to Server01 | 0 | 0 | 1961 | 1 |
+| 5 | Server01 to Server02 | 8 | 0 | 1961 | 2 |
+| 6 | Server02 to Server01 | 0 | 0 | 1961 | 2 |
+
+### Verified IPv4 Fields
+
+| Attribute | Value |
 |---|---|
-| Hardware Type | 2 bytes |
-| Protocol Type | 2 bytes |
-| Hardware Address Length | 1 byte |
-| Protocol Address Length | 1 byte |
-| Operation | 2 bytes |
-| Sender Hardware Address | 6 bytes |
-| Sender Protocol Address | 4 bytes |
-| Target Hardware Address | 6 bytes |
-| Target Protocol Address | 4 bytes |
-| Total ARP Message | 28 bytes |
+| IP Version | 4 |
+| IPv4 Header Length | 20 bytes |
+| IPv4 Total Length | 84 bytes |
+| IPv4 Protocol Number | 1 — ICMP |
+| Observed TTL | 64 |
+| ICMP Header Length | 8 bytes |
+| ICMP Data Length | 56 bytes |
+| Captured Ethernet Frame Length | 98 bytes |
 
-### Illustrative Ethernet Frame Accounting
+All four captured ICMP packets contain the same observed TTL value of 64.
 
-A standard untagged Ethernet header contains 14 bytes.
+### ICMP Echo Request
 
-An Ethernet/IPv4 ARP message contains 28 bytes.
+| Attribute | Value |
+|---|---|
+| ICMP Type | 8 |
+| ICMP Code | 0 |
+| Source IPv4 | 192.168.50.10 |
+| Destination IPv4 | 192.168.50.20 |
+| Identifier | 1961 |
+| Identifier in Hexadecimal | 0x07a9 |
+| Sequence Numbers | 1 and 2 |
 
-```text
-14-byte Ethernet header
-+ 28-byte ARP message
-= 42 bytes before padding and FCS
-```
+### ICMP Echo Reply
 
-A conventional minimum Ethernet frame contains 64 bytes including the four-byte Frame Check Sequence (FCS).
+| Attribute | Value |
+|---|---|
+| ICMP Type | 0 |
+| ICMP Code | 0 |
+| Source IPv4 | 192.168.50.20 |
+| Destination IPv4 | 192.168.50.10 |
+| Identifier | 1961 |
+| Identifier in Hexadecimal | 0x07a9 |
+| Sequence Numbers | 1 and 2 |
 
-Excluding the FCS, the corresponding minimum frame length is 60 bytes.
+### Request/Reply Correlation
 
-For this illustrative untagged ARP frame:
+The identifier and sequence numbers correlate the observed Echo Requests with their corresponding Echo Replies.
 
-```text
-14-byte Ethernet header
-+ 28-byte ARP message
-+ 18 bytes of padding
-= 60 bytes excluding FCS
-```
+The first request and reply use sequence number 1.
 
-Including the FCS:
+The second request and reply use sequence number 2.
 
-```text
-60 bytes
-+ 4-byte FCS
-= 64 bytes
-```
+The raw ICMP data bytes match within each corresponding request/reply pair.
 
-These calculations illustrate standard Ethernet frame accounting.
+### Troubleshooting Significance
 
-They do not establish the exact recorded lengths of the original INC-005 packets.
+The successful ICMP exchanges establish that normal IPv4 communication resumed between the hosts.
 
-### Capture-Specific Considerations
+The packet evidence corroborates the documented interface restoration.
 
-Packet captures may represent frames differently depending on:
-
-- Capture location.
-- Virtual network implementation.
-- Data-link type.
-- Network adapter behavior.
-- Capture configuration.
-- Padding visibility.
-- FCS retention.
-
-Ethernet padding does not increase the length of the ARP message itself.
-
-A captured frame length does not necessarily represent every byte transmitted on the physical medium.
-
-The historical 42-byte and 60-byte frame observations require original PCAP verification.
-
-The exact location or mechanism responsible for adding or omitting padding is not established by the primary source.
+Successful ICMP communication does not independently establish that TCP services, UDP services, DNS resolution, SSH authentication, or HTTP resource access are operational.
 
 ---
 
-## 16. ICMP Protocol Analysis
+## 15. Verified ICMP and ARP Timing
 
-Internet Control Message Protocol (ICMP) supports IPv4 diagnostic and error-reporting functions.
+### Initial ARP Exchange
 
-ICMP Echo Request and Echo Reply messages are commonly used to test basic IP reachability.
-
-### Standard ICMP Echo Fields
-
-| Field | Purpose |
+| Event | Relative Time |
 |---|---|
-| Type | Identify the ICMP message category |
-| Code | Provide additional message classification |
-| Checksum | Support message integrity checking |
-| Identifier | Support correlation of related Echo messages |
-| Sequence Number | Support correlation and ordering of Echo exchanges |
-| Data | Carry the Echo message payload |
+| ARP Request | 0.000000 s |
+| ARP Reply | 0.000363 s |
+| Recorded Interval | 0.363 ms |
 
-### Standard ICMP Echo Message Types
+### First ICMP Exchange
 
-| Message | Type | Code |
+| Event | Relative Time |
+|---|---|
+| Echo Request | 0.000368 s |
+| Echo Reply | 0.000554 s |
+| Recorded Interval | 0.186 ms |
+
+### Second ICMP Exchange
+
+| Event | Relative Time |
+|---|---|
+| Echo Request | 1.003078 s |
+| Echo Reply | 1.003480 s |
+| Recorded Interval | 0.402 ms |
+
+### Reverse ARP Exchange
+
+| Event | Relative Time |
+|---|---|
+| ARP Request | 5.277387 s |
+| ARP Reply | 5.277398 s |
+| Recorded Interval | 0.011 ms |
+
+### Timing Interpretation
+
+The initial ICMP Echo Request appeared five microseconds after the initial ARP reply in the supplied capture.
+
+This sequence illustrates the dependency between successful neighbor resolution and subsequent IPv4 delivery in the documented communication.
+
+The recorded request/reply intervals are timestamp differences measured within the supplied capture.
+
+They do not independently establish:
+
+- Exact application processing time.
+- Exact operating system processing time.
+- Physical network propagation delay.
+- Long-term network latency.
+- Production service performance.
+- The complete duration of the original troubleshooting activity.
+
+The timing measurements are specific to the captured virtualized lab communication.
+
+---
+
+## 16. Ethernet Frame Length Analysis
+
+### Failure Capture Frame Lengths
+
+| Frame | Protocol | Length |
 |---|---|---|
-| Echo Request | 8 | 0 |
-| Echo Reply | 0 | 0 |
+| 1 | ARP Request | 42 bytes |
+| 2 | ARP Request | 42 bytes |
+| 3 | ARP Request | 42 bytes |
 
-The IPv4 protocol number for ICMP is 1.
+### Success Capture Frame Lengths
 
-The conventional ICMP Echo header contains eight bytes.
-
-### Illustrative ICMP Length Accounting
-
-For an example containing 56 bytes of Echo data:
-
-```text
-8-byte ICMP Echo header
-+ 56-byte Echo data
-= 64-byte ICMP message
-```
-
-Assuming a standard 20-byte IPv4 header without options:
-
-```text
-20-byte IPv4 header
-+ 64-byte ICMP message
-= 84-byte IPv4 packet
-```
-
-Assuming an untagged 14-byte Ethernet header:
-
-```text
-14-byte Ethernet header
-+ 84-byte IPv4 packet
-= 98 bytes excluding FCS
-```
-
-These calculations illustrate conventional protocol overhead.
-
-The exact ICMP data length, IPv4 header length, IPv4 total length, and captured frame length of the original INC-005 packets require original capture verification.
-
-### Identifier and Sequence Correlation
-
-ICMP identifiers and sequence numbers support correlation of Echo Requests with corresponding Echo Replies.
-
-Echo Replies return the corresponding Echo Request data.
-
-The original repository Markdown included exact ICMP identifier, sequence-number, and payload observations.
-
-Those capture-specific values remain subject to raw PCAP verification.
-
-### TTL Interpretation
-
-Time to Live (TTL) limits the forwarding lifetime of an IPv4 packet.
-
-The exact TTL values in the original INC-005 packets require capture-specific verification.
-
-An observed TTL value alone does not independently establish the complete network path or the exact number of traversed routers without additional context.
-
----
-
-## 17. Additional Reverse-Direction ARP Analysis
-
-The historical repository Markdown describes an additional ARP exchange after successful ICMP communication.
-
-According to that historical supplementary analysis:
-
-- Server02 initiated an additional ARP request toward Server01.
-- The request used a unicast Ethernet destination.
-- Server01 returned an ARP reply.
-- The exchange occurred after successful ICMP communication.
-
-The original guided troubleshooting document does not explicitly describe this additional exchange.
-
-Its occurrence, exact packet position, header fields, and timing remain subject to original PCAP verification.
-
-### Possible Technical Interpretation
-
-Operating systems may perform additional neighbor reachability verification after an initial hardware address mapping has been established.
-
-Such activity may involve unicast ARP requests when applicable neighbor information is available.
-
-However, packet traffic alone does not necessarily establish:
-
-- The exact internal Linux neighbor state.
-- A specific neighbor-state transition.
-- The kernel timer responsible for the request.
-- The complete operating system decision process.
-
-The historical exchange should not be attributed to a specific internal neighbor-state transition without additional evidence.
-
-### Reverse-Direction ARP and RARP
-
-An ordinary ARP request initiated by the opposite endpoint is still ARP.
-
-It is not the separate Reverse Address Resolution Protocol (RARP).
-
-The term reverse-direction ARP describes the communication direction in this historical supplementary analysis.
-
-It does not identify a different protocol.
-
-No ARP spoofing or poisoning event is established by the primary source.
-
----
-
-## 18. Packet Timing and Historical Measurements
-
-Packet timestamps can support measurements of observed communication intervals.
-
-### Common ARP and ICMP Timing Measurements
-
-| Measurement | Purpose |
-|---|---|
-| ARP Retry Interval | Measure time between observed ARP requests |
-| ARP Response Interval | Measure time between a request and corresponding reply |
-| ARP-to-ICMP Interval | Measure time between successful resolution and subsequent ICMP traffic |
-| ICMP Response Interval | Measure time between an Echo Request and corresponding Echo Reply |
-| Capture Duration | Measure time between the first and last captured packets |
-
-These measurements depend on capture location, timestamp resolution, packet correlation, and capture boundaries.
-
-Capture-observed ICMP response intervals should not automatically be treated as complete ping statistics or universal network latency benchmarks.
-
-The duration of a packet capture also does not independently establish the duration of the troubleshooting incident or repair process.
-
-### Historical Supplementary Measurements
-
-The original repository Markdown included exact measurements concerning:
-
-- Failure capture duration.
-- Successful capture duration.
-- ARP retry intervals.
-- Initial ARP response time.
-- ARP-to-ICMP transition timing.
-- Individual ICMP response intervals.
-- Timing of the additional historical ARP exchange.
-- Directional packet counts.
-- Ethernet frame lengths.
-- IPv4 and ICMP message lengths.
-- ICMP identifiers and sequence numbers.
-- ICMP payload comparisons.
-
-These measurements require original PCAP verification.
-
-Arithmetic consistency alone does not independently establish that the recorded values match the original packet captures.
-
-The original historical supplementary analysis remains available in the supplied repository ZIP for subsequent verification.
-
----
-
-## 19. Failure and Success Comparison
-
-| Characteristic | Failure Condition | Successful Condition |
+| Frame | Protocol | Length |
 |---|---|---|
-| Source Device | Server01 | Server01 |
-| Destination Device | Server02 | Server02 |
-| Destination IPv4 Address | 192.168.50.20 | 192.168.50.20 |
-| Private Network | labnet | labnet |
-| Source Route Selection | Valid direct route | Local communication restored |
-| Destination Private Interface | Down | UP |
-| Destination IPv4 Address After Repair | Not established during failure | 192.168.50.20/24 |
+| 1 | ARP Request | 42 bytes |
+| 2 | ARP Reply | 60 bytes |
+| 3 | ICMP Echo Request | 98 bytes |
+| 4 | ICMP Echo Reply | 98 bytes |
+| 5 | ICMP Echo Request | 98 bytes |
+| 6 | ICMP Echo Reply | 98 bytes |
+| 7 | ARP Request | 60 bytes |
+| 8 | ARP Reply | 42 bytes |
+
+### ARP Frame Structure
+
+The unpadded Ethernet/ARP structure contains:
+
+| Component | Length |
+|---|---|
+| Ethernet Header | 14 bytes |
+| ARP Message | 28 bytes |
+| Total | 42 bytes |
+
+The 60-byte ARP frames in the supplied success capture contain an additional 18 zero-valued padding bytes.
+
+The 42-byte ARP records do not contain those captured padding bytes.
+
+### ICMP Frame Structure
+
+Each captured ICMP frame contains:
+
+| Component | Length |
+|---|---|
+| Ethernet Header | 14 bytes |
+| IPv4 Header | 20 bytes |
+| ICMP Header | 8 bytes |
+| ICMP Data | 56 bytes |
+| Total | 98 bytes |
+
+### Frame Length Limitations
+
+Captured frame length should not automatically be treated as the complete physical Ethernet transmission size.
+
+Capture mechanisms may omit Ethernet padding, frame check sequences, or other physical-layer information.
+
+The supplied records do not establish every physical transmission detail.
+
+The verified measurements describe the bytes present in the supplied packet records.
+
+---
+
+## 17. PCAP File Size Reconciliation
+
+Both supplied files use the classic PCAP format.
+
+Classic PCAP contains a global file header followed by individual packet record headers and captured frame data.
+
+### Failure Capture
+
+| Component | Length |
+|---|---|
+| Global PCAP Header | 24 bytes |
+| Three Packet Record Headers | 48 bytes |
+| Three Captured ARP Frames | 126 bytes |
+| Total File Size | 198 bytes |
+
+Calculation:
+
+```text
+24 + (3 x 16) + (3 x 42)
+= 198 bytes
+```
+
+### Success Capture
+
+| Component | Length |
+|---|---|
+| Global PCAP Header | 24 bytes |
+| Eight Packet Record Headers | 128 bytes |
+| Captured Frame Data | 596 bytes |
+| Total File Size | 748 bytes |
+
+Captured frame data calculation:
+
+```text
+42 + 60 + 98 + 98
++ 98 + 98 + 60 + 42
+= 596 bytes
+```
+
+Complete file size calculation:
+
+```text
+24 + (8 x 16) + 596
+= 748 bytes
+```
+
+Both calculated file sizes match the actual supplied files.
+
+All 11 packet records contain matching captured and original frame lengths.
+
+The original packet captures were preserved without modification.
+
+---
+
+## 18. Failed Versus Successful Communication
+
+### Complete Comparison
+
+| Attribute | Failure | Success |
+|---|---|---|
+| Source IPv4 | 192.168.50.10 | 192.168.50.10 |
+| Destination IPv4 | 192.168.50.20 | 192.168.50.20 |
+| Destination Interface | Down | Restored |
+| Initial ARP Request | Observed | Observed |
+| Broadcast ARP Requests | 3 | 1 |
+| Unicast ARP Requests | 0 | 1 |
+| ARP Replies | 0 | 2 |
+| ICMP Echo Requests | 0 | 2 |
+| ICMP Echo Replies | 0 | 2 |
+| Total Packet Records | 3 | 8 |
+| Capture Duration | 2.087242 s | 5.277398 s |
 | Neighbor Resolution | Failed | Successful |
-| Documented Neighbor State | FAILED | Exact post-repair state not specified |
-| ARP Requests | Three broadcast requests | Successful request/reply communication |
-| ARP Replies | None observed | Observed |
-| Destination MAC Resolution | Unsuccessful | Successful |
-| ICMP Traffic | None in failure capture | Echo Request/Reply pairs |
-| Ping Result | 100% packet loss | Successful |
-| Local IPv4 Connectivity | Unavailable | Restored |
+| IPv4 Connectivity | Failed | Restored |
 
-The comparison demonstrates that appropriate route selection did not guarantee destination reachability.
+### Evidence Correlation
 
-Restoring the affected destination interface resolved the neighbor-resolution failure and enabled successful local IPv4 communication.
+| Evidence | What It Establishes |
+|---|---|
+| Failed Ping | Destination communication failure |
+| ip route get | Appropriate direct route selection |
+| FAILED Neighbor Entry | Unsuccessful neighbor resolution or reachability |
+| Failure PCAP | Unanswered ARP requests |
+| Destination Interface Inspection | Specific interface-related root cause |
+| ip link set | Documented corrective action |
+| Initial Successful ARP Reply | Restored destination MAC resolution |
+| Successful ICMP Exchanges | Restored IPv4 communication |
+| Reverse ARP Exchange | Additional successful neighbor communication |
 
-Exact successful capture packet counts and complete transport timing comparisons require original packet verification.
+The combined host-level and packet-level evidence establishes the troubleshooting and resolution sequence.
+
+### Main Diagnostic Distinction
+
+The source route remained appropriate.
+
+The destination interface was unavailable.
+
+Correcting the destination interface state restored the ARP communication required for normal IPv4 delivery.
+
+The longer successful capture duration does not indicate degraded performance. It includes additional communication, including the later reverse-direction ARP exchange.
 
 ---
 
-## 20. Wireshark Display Filters
+## 19. ARP Technical Analysis
 
-The following sixteen filters provide supplementary references for analyzing ARP and ICMP communication.
+### Address Resolution Protocol
 
-### All ARP Traffic
+ARP stands for Address Resolution Protocol.
+
+It resolves IPv4 protocol addresses to hardware addresses on applicable local networks.
+
+In this ticket, ARP was used to resolve Server02's IPv4 address to its Ethernet MAC address.
+
+### Why ARP Is Necessary
+
+An IPv4 destination address identifies the intended network-layer destination.
+
+An Ethernet destination MAC address identifies the applicable destination for local frame delivery.
+
+When a host needs to transmit normal unicast IPv4 traffic over Ethernet, it requires a usable MAC address for the selected next hop.
+
+For a directly connected destination, that next hop is ordinarily the destination host itself.
+
+For an off-subnet destination reached through a router, the required MAC address is ordinarily the selected gateway's MAC address.
+
+### ARP Request
+
+An ARP request asks for the hardware address associated with a specified protocol address.
+
+Initial resolution commonly uses an Ethernet broadcast request when the destination hardware address is not known.
+
+ARP requests may also use unicast Ethernet delivery.
+
+### ARP Reply
+
+An ARP reply provides the requested address mapping.
+
+In the initial successful exchange, Server02 returned:
+
+```text
+192.168.50.20
+08:00:27:d3:71:b3
+```
+
+### ARP Operation Codes
+
+| Operation | Value |
+|---|---|
+| Request | 1 |
+| Reply | 2 |
+
+### Ethernet Protocol Identifiers
+
+| EtherType | Protocol |
+|---|---|
+| 0x0806 | ARP |
+| 0x0800 | IPv4 |
+
+ARP messages in these captures are carried directly within Ethernet frames.
+
+They are not encapsulated inside IPv4 packets.
+
+### ARP Versus DNS
+
+| Protocol | Primary Purpose |
+|---|---|
+| ARP | Resolve local IPv4 addresses to hardware addresses |
+| DNS | Resolve domain names and other DNS records |
+
+ARP and DNS solve different problems.
+
+A DNS configuration change would not correct the documented destination interface failure.
+
+### ARP Versus IPv6 Neighbor Discovery
+
+ARP is used for IPv4 address resolution in this Ethernet environment.
+
+IPv6 uses Neighbor Discovery through ICMPv6 for corresponding neighbor-resolution functions.
+
+No IPv6 Neighbor Discovery communication is attributed to this ticket.
+
+---
+
+## 20. Linux Neighbor Table Analysis
+
+Linux maintains neighbor information used to communicate with adjacent network destinations.
+
+For IPv4 Ethernet communication, this includes address mappings learned through ARP.
+
+### Documented Inspection Command
+
+```bash
+ip neigh show 192.168.50.20
+```
+
+### Observed Failure State
+
+```text
+FAILED
+```
+
+The FAILED state indicated that the required neighbor-resolution or reachability process was unsuccessful.
+
+### Common Linux Neighbor States
+
+| State | General Meaning |
+|---|---|
+| INCOMPLETE | Address resolution is in progress |
+| REACHABLE | Neighbor reachability has been confirmed recently |
+| STALE | Mapping exists but recent reachability confirmation is lacking |
+| DELAY | Waiting before initiating additional reachability probes |
+| PROBE | Actively probing neighbor reachability |
+| FAILED | Neighbor resolution or reachability verification failed |
+| PERMANENT | Administratively maintained permanent entry |
+| NOARP | Entry does not require ordinary neighbor validation |
+
+These definitions provide supplementary technical context.
+
+The original guided troubleshooting documentation explicitly establishes the FAILED state during the failure.
+
+It does not establish every intermediate neighbor-state transition.
+
+### Important Interpretation
+
+A STALE entry does not necessarily indicate a connectivity failure.
+
+A FAILED entry indicates that the applicable neighbor-resolution or reachability process failed.
+
+The specific cause still requires investigation.
+
+### Reverse ARP Exchange
+
+The additional unicast ARP request in the successful capture is consistent with neighbor reachability verification.
+
+However, the capture does not independently establish that a specific STALE, DELAY, PROBE, or REACHABLE transition occurred.
+
+No unverified neighbor-state sequence is attributed to the original ticket.
+
+---
+
+## 21. Routing and Local Delivery Analysis
+
+### Same-Subnet Communication
+
+Server01 and Server02 use the following IPv4 configuration:
+
+| Host | IPv4 Address |
+|---|---|
+| Server01 | 192.168.50.10/24 |
+| Server02 | 192.168.50.20/24 |
+| Shared Network | 192.168.50.0/24 |
+| Subnet Mask | 255.255.255.0 |
+
+Both IPv4 addresses belong to the same directly connected subnet.
+
+### Route Selection
+
+The documented command:
+
+```bash
+ip route get 192.168.50.20
+```
+
+identified the appropriate direct path through enp0s8.
+
+The source did not need to forward the traffic through a default gateway under the documented configuration.
+
+### Local Delivery Requirements
+
+Successful communication requires more than a valid route.
+
+The selected interface must be usable, the destination must be reachable through the intended local network, and the sender must have the required next-hop hardware address.
+
+### Simplified Communication Process
+
+```text
+Determine destination IPv4
+          |
+          v
+Select appropriate route
+          |
+          v
+Determine local next hop
+          |
+          v
+Resolve next-hop MAC if needed
+          |
+          v
+Transmit Ethernet frame
+          |
+          v
+Receive destination response
+```
+
+The documented failure occurred during the neighbor-resolution stage.
+
+The original route selection remained appropriate.
+
+### Why Changing the Default Gateway Was Unnecessary
+
+The destination was located on the same directly connected subnet.
+
+The documented route already selected the correct private interface.
+
+Changing the default gateway would not address the unavailable destination interface.
+
+No gateway or routing modification was documented as part of the repair.
+
+---
+
+## 22. ICMP and OSI Layer Analysis
+
+### Internet Control Message Protocol
+
+ICMP stands for Internet Control Message Protocol.
+
+It supports IP-layer diagnostic and control messaging.
+
+The ping utility commonly uses ICMP Echo Requests and Echo Replies to test IPv4 reachability.
+
+### Common ICMPv4 Message Types
+
+| Type | Meaning |
+|---|---|
+| 0 | Echo Reply |
+| 3 | Destination Unreachable |
+| 8 | Echo Request |
+| 11 | Time Exceeded |
+
+The supplied success capture contains ICMP types 8 and 0.
+
+The supplied failure capture contains no ICMP packets.
+
+### Terminal Diagnostic Versus Captured Packet
+
+The original Linux terminal reported:
+
+```text
+Destination Host Unreachable
+```
+
+This establishes the host-level connectivity symptom.
+
+It does not establish that an ICMP type 3 packet was present in the saved failure capture.
+
+The failure PCAP contains only three ARP request frames.
+
+### Relevant OSI Layers
+
+| Layer | Relevance |
+|---|---|
+| Layer 1 — Physical | Underlying interface and connectivity availability |
+| Layer 2 — Data Link | Ethernet frame delivery and MAC addressing |
+| Layer 3 — Network | IPv4 addressing, routing, and ICMP |
+| Layer 4 — Transport | TCP and UDP; not tested by the captured ICMP exchanges |
+| Layer 7 — Application | Application services; not independently verified |
+
+ARP supports the relationship between Layer 3 IPv4 addressing and Layer 2 hardware addressing.
+
+It is carried directly within Ethernet frames in the documented environment.
+
+The ticket demonstrates that an appropriate Layer 3 route does not guarantee successful local Layer 2 delivery.
+
+The destination interface failure prevented the required ARP communication.
+
+---
+
+## 23. Wireshark Display Filters
+
+The following filters provide reusable diagnostic references for examining the supplied captures.
+
+Unless explicitly documented in the original source materials, these are supplementary filters rather than filters confirmed to have been executed during the original ticket.
+
+### Display ARP Traffic
 
 ```wireshark
 arp
 ```
 
-Displays traffic decoded as ARP.
+Expected packet counts:
 
-### ARP Requests
+| Capture | Packets |
+|---|---|
+| Failure | 3 |
+| Success | 4 |
 
-```wireshark
-arp.opcode == 1
-```
+---
 
-Displays ARP request messages.
-
-### ARP Replies
-
-```wireshark
-arp.opcode == 2
-```
-
-Displays ARP reply messages.
-
-### ARP Messages Targeting Server02
-
-```wireshark
-arp.dst.proto_ipv4 == 192.168.50.20
-```
-
-Displays ARP messages containing Server02's IPv4 address as the target protocol address.
-
-### ARP Messages Originating from Server01
-
-```wireshark
-arp.src.proto_ipv4 == 192.168.50.10
-```
-
-Displays ARP messages containing Server01's IPv4 address as the sender protocol address.
-
-### ARP Messages Originating from Server02
-
-```wireshark
-arp.src.proto_ipv4 == 192.168.50.20
-```
-
-Displays ARP messages containing Server02's IPv4 address as the sender protocol address.
-
-### Broadcast ARP Requests
-
-```wireshark
-arp.opcode == 1 && eth.dst == ff:ff:ff:ff:ff:ff
-```
-
-Displays ARP requests using the Ethernet broadcast destination.
-
-### Unknown ARP Target Hardware Address
-
-```wireshark
-arp.opcode == 1 && arp.dst.hw_mac == 00:00:00:00:00:00
-```
-
-Displays ARP requests containing an all-zero target hardware address.
-
-### Reverse-Direction ARP Requests
-
-```wireshark
-arp.opcode == 1 && arp.src.proto_ipv4 == 192.168.50.20 && arp.dst.proto_ipv4 == 192.168.50.10
-```
-
-Displays ARP requests originating from Server02 and targeting Server01.
-
-This is a supplementary analysis reference and does not establish that the historical additional exchange has been independently verified.
-
-### All ICMP Traffic
+### Display ICMP Traffic
 
 ```wireshark
 icmp
 ```
 
-Displays traffic decoded as IPv4 ICMP.
+Expected packet counts:
 
-### ICMP Echo Requests
+| Capture | Packets |
+|---|---|
+| Failure | 0 |
+| Success | 4 |
 
-```wireshark
-icmp.type == 8 && icmp.code == 0
-```
+---
 
-Displays conventional ICMP Echo Request messages.
-
-### ICMP Echo Replies
-
-```wireshark
-icmp.type == 0 && icmp.code == 0
-```
-
-Displays conventional ICMP Echo Reply messages.
-
-### ICMP Communication Between Both Servers
-
-```wireshark
-icmp && ip.addr == 192.168.50.10 && ip.addr == 192.168.50.20
-```
-
-Displays ICMP traffic involving both lab servers.
-
-### ICMP Traffic from Server01 to Server02
-
-```wireshark
-icmp && ip.src == 192.168.50.10 && ip.dst == 192.168.50.20
-```
-
-Displays ICMP traffic originating from Server01 and targeting Server02.
-
-### ICMP Traffic from Server02 to Server01
-
-```wireshark
-icmp && ip.src == 192.168.50.20 && ip.dst == 192.168.50.10
-```
-
-Displays ICMP traffic originating from Server02 and targeting Server01.
-
-### Combined ARP and ICMP Traffic
+### Display ARP and ICMP Traffic
 
 ```wireshark
 arp || icmp
 ```
 
-Displays ARP and ICMP communication.
+Expected packet counts:
 
-### Filter Interpretation
-
-ARP protocol address fields should be used when filtering ARP messages by sender or target IPv4 addresses.
-
-The ip.addr field applies to IP packet dissection and does not directly substitute for ARP protocol address fields.
-
-Exact ICMP identifier and sequence-number filters should be constructed from the actual capture being analyzed rather than assuming that historical values apply to other captures.
-
-These sixteen filters are supplementary analysis references.
-
-The original guided troubleshooting document does not explicitly identify the execution of particular Wireshark display filters.
-
-Their inclusion does not imply that all sixteen filters were executed during the original exercise.
+| Capture | Packets |
+|---|---|
+| Failure | 3 |
+| Success | 8 |
 
 ---
 
-## 21. Supplementary Linux Diagnostic Commands
+### Display ARP Requests
 
-The following nine commands provide additional diagnostic options for similar local reachability incidents.
-
-### Verify IP Configuration
-
-Run on both servers:
-
-```bash
-ip addr show enp0s8
+```wireshark
+arp.opcode == 1
 ```
 
-Displays IPv4 and IPv6 addressing information associated with the private network interface.
+Expected packet counts:
+
+| Capture | Packets |
+|---|---|
+| Failure | 3 |
+| Success | 2 |
 
 ---
 
-### Inspect Interface State
+### Display ARP Replies
 
-Run on both servers:
-
-```bash
-ip link show enp0s8
+```wireshark
+arp.opcode == 2
 ```
 
-Displays interface attributes and available administrative and operational link-state indicators.
+Expected packet counts:
+
+| Capture | Packets |
+|---|---|
+| Failure | 0 |
+| Success | 2 |
 
 ---
 
-### Test Local IPv4 Connectivity
+### Display Requests Targeting Server02
 
-Run on Server01:
+```wireshark
+arp.opcode == 1 &&
+arp.dst.proto_ipv4 == 192.168.50.20
+```
+
+Expected packet counts:
+
+| Capture | Packets |
+|---|---|
+| Failure | 3 |
+| Success | 1 |
+
+---
+
+### Display Replies Originating from Server02
+
+```wireshark
+arp.opcode == 2 &&
+arp.src.proto_ipv4 == 192.168.50.20
+```
+
+Expected packet counts:
+
+| Capture | Packets |
+|---|---|
+| Failure | 0 |
+| Success | 1 |
+
+---
+
+### Display Broadcast ARP Requests
+
+```wireshark
+arp.opcode == 1 &&
+eth.dst == ff:ff:ff:ff:ff:ff
+```
+
+Expected packet counts:
+
+| Capture | Packets |
+|---|---|
+| Failure | 3 |
+| Success | 1 |
+
+---
+
+### Display the Reverse Unicast ARP Request
+
+```wireshark
+arp.opcode == 1 &&
+eth.dst == 08:00:27:5f:d0:27
+```
+
+Expected packet counts:
+
+| Capture | Packets |
+|---|---|
+| Failure | 0 |
+| Success | 1 |
+
+The matching packet in the supplied success capture is frame 7.
+
+---
+
+### Display ICMP Echo Requests
+
+```wireshark
+icmp.type == 8
+```
+
+Expected packet counts:
+
+| Capture | Packets |
+|---|---|
+| Failure | 0 |
+| Success | 2 |
+
+---
+
+### Display ICMP Echo Replies
+
+```wireshark
+icmp.type == 0
+```
+
+Expected packet counts:
+
+| Capture | Packets |
+|---|---|
+| Failure | 0 |
+| Success | 2 |
+
+---
+
+### Display ICMP Destination Unreachable Messages
+
+```wireshark
+icmp.type == 3
+```
+
+Expected packet counts:
+
+| Capture | Packets |
+|---|---|
+| Failure | 0 |
+| Success | 0 |
+
+This reinforces the distinction between the Linux terminal diagnostic and the packets present in the supplied captures.
+
+---
+
+### Display IPv4 Communication Between Both Hosts
+
+```wireshark
+ip.addr == 192.168.50.10 &&
+ip.addr == 192.168.50.20
+```
+
+Expected packet counts:
+
+| Capture | Packets |
+|---|---|
+| Failure | 0 |
+| Success | 4 |
+
+The ip.addr field applies to IP packets and does not include ordinary Ethernet ARP frames.
+
+### Display Filter Scope
+
+The expected packet counts are derived from directly verified raw packet fields.
+
+The supplementary filters were not independently rerun in Wireshark during subsequent portfolio verification.
+
+---
+
+## 24. Supplementary Linux Diagnostic Commands
+
+The following commands provide reusable references for similar connectivity failures.
+
+They are not claims that every command was executed during the original guided ticket.
+
+### Verify IPv4 Configuration
+
+```bash
+ip -4 addr show
+```
+
+Inspect configured IPv4 addresses and subnet prefixes.
+
+### Inspect the Private Interface Address
+
+```bash
+ip addr show dev enp0s8
+```
+
+Inspect the address configuration associated with the private interface.
+
+### Verify Interface State
+
+```bash
+ip link show dev enp0s8
+```
+
+Inspect the interface's administrative and reported operational state.
+
+### Display the Routing Table
+
+```bash
+ip route show
+```
+
+Inspect connected networks, configured routes, and default gateways.
+
+### Verify Route Selection
+
+```bash
+ip route get 192.168.50.20
+```
+
+Identify the selected route, outgoing interface, and source address.
+
+This command was explicitly documented in the original guided investigation.
+
+### Test Basic IPv4 Connectivity
 
 ```bash
 ping -c 3 192.168.50.20
 ```
 
-Sends three ICMP Echo Requests toward Server02.
+Test ICMP reachability to Server02.
 
-The original guided documentation establishes ping usage but does not specify this exact packet-count option.
-
----
-
-### Verify Route Selection
-
-Run on Server01:
-
-```bash
-ip route get 192.168.50.20
-```
-
-Displays the selected route toward Server02.
-
-This exact command is explicitly documented during the original investigation.
-
----
+This is a supplementary command corresponding to the documented connectivity test.
 
 ### Inspect the Destination Neighbor Entry
-
-Run on Server01:
 
 ```bash
 ip neigh show 192.168.50.20
 ```
 
-Displays neighbor information associated with Server02.
+Inspect the destination's neighbor-resolution state.
 
-This exact command is explicitly documented during the original investigation.
+This command was explicitly documented in the original guided investigation.
 
----
-
-### Inspect Neighbors Associated with the Private Interface
+### Inspect Neighbors on the Private Interface
 
 ```bash
 ip neigh show dev enp0s8
 ```
 
-Displays neighbor entries associated with the specified private interface.
+Display neighbor entries associated with the private interface.
 
----
-
-### Monitor Neighbor-State Changes
+### Monitor Neighbor Changes
 
 ```bash
 ip monitor neigh
 ```
 
-Monitors neighbor-related events reported by the Linux networking subsystem.
+Observe neighbor-table events as they occur.
 
-This command may assist with investigating neighbor-state changes during a controlled reproduction.
-
-It is not documented as executed during the original exercise.
-
----
-
-### Capture ARP and ICMP Traffic
-
-Run on the appropriate lab endpoint:
-
-```bash
-sudo tcpdump -i enp0s8 -nn -e 'arp or icmp'
-```
-
-### Command Breakdown
-
-| Component | Purpose |
-|---|---|
-| `sudo` | Execute with elevated privileges |
-| `tcpdump` | Capture and inspect network traffic |
-| `-i enp0s8` | Select the private network interface |
-| `-nn` | Disable applicable address and service-name resolution |
-| `-e` | Include link-layer header information in displayed output |
-| `'arp or icmp'` | Capture traffic matching the ARP or ICMP filter |
-
-The original guided troubleshooting document establishes tcpdump usage but does not specify this exact capture command.
-
----
+This can help correlate neighbor-state changes with connectivity testing.
 
 ### Inspect Interface Statistics
 
 ```bash
-ip -s link show enp0s8
+ip -s link show dev enp0s8
 ```
 
-Displays interface information and associated traffic statistics.
+Inspect interface packet counters, errors, and dropped-packet statistics.
 
-These statistics may assist with investigating interface errors, dropped packets, and traffic activity.
-
-### Evidence Attribution
-
-The original guided troubleshooting document explicitly records:
+### Capture ARP and ICMP Traffic
 
 ```bash
-ip route get 192.168.50.20
+sudo tcpdump -nni enp0s8 'arp or icmp'
 ```
+
+Capture ARP and ICMP traffic on the private interface.
+
+### Save ARP and ICMP Traffic
+
+```bash
+sudo tcpdump -nni enp0s8 \
+  -w ~/arp-icmp-troubleshooting.pcap \
+  'arp or icmp'
+```
+
+Save captured traffic for subsequent packet analysis.
+
+These tcpdump commands are supplementary examples rather than exact reconstructed historical capture commands.
+
+### tcpdump Command Breakdown
+
+| Component | Purpose |
+|---|---|
+| sudo | Execute with authorized elevated privileges |
+| tcpdump | Capture network packets |
+| -nn | Disable address and protocol/port name resolution |
+| -i | Select the capture interface |
+| enp0s8 | Specify the private lab interface |
+| -w | Write captured packets to a file |
+| arp or icmp | Limit capture to ARP or ICMP traffic |
+
+### Restore the Affected Interface
+
+On Server02:
+
+```bash
+sudo ip link set enp0s8 up
+```
+
+This was the explicitly documented corrective command.
+
+### Verify the Restored Interface
+
+```bash
+ip link show dev enp0s8
+```
+
+Inspect the interface following restoration.
+
+### Verify the Expected IPv4 Address
+
+```bash
+ip -4 addr show dev enp0s8
+```
+
+Confirm the expected IPv4 configuration.
+
+### Repeat the Connectivity Test
+
+From Server01:
+
+```bash
+ping -c 2 192.168.50.20
+```
+
+Verify restored ICMP communication.
+
+### Reinspect the Neighbor Entry
 
 ```bash
 ip neigh show 192.168.50.20
 ```
 
-The remaining complete diagnostic command forms are supplementary references unless separately established by the original documentation.
+Inspect the resulting neighbor mapping and current state.
 
-The corrective command is documented separately in the resolution section.
-
----
-
-## 22. Post-Resolution Verification Summary
-
-| Verification Item | Documented Result |
-|---|---|
-| Original Connectivity Failure | Documented |
-| Destination Host Unreachable | Documented |
-| Original Ping Packet Loss | 100% |
-| Direct Route Selection | Valid |
-| FAILED Neighbor Entry | Identified |
-| Broadcast ARP Requests | 3 |
-| ARP Replies During Failure | None observed |
-| ICMP Traffic During Failure | None observed |
-| Destination Interface Down | Identified |
-| Interface Restoration | Completed |
-| Restored Interface State | UP |
-| Expected Destination IPv4 Address | 192.168.50.20/24 |
-| Successful ARP Request/Reply | Documented |
-| Destination MAC Address | 08:00:27:d3:71:b3 |
-| Successful ICMP Echo Request/Reply | Documented |
-| Subsequent Ping Communication | Successful |
-| Local IPv4 Connectivity | Restored |
-| Exact Successful Capture Inventory | Raw verification pending |
-| Exact Ethernet Frame Lengths and Padding | Raw verification pending |
-| Exact ICMP Identifiers and Sequences | Raw verification pending |
-| Exact ICMP Payload Comparisons | Raw verification pending |
-| Additional Reverse-Direction ARP Exchange | Raw verification pending |
-| Application Service Availability | Not independently established |
-| Persistent Configuration Across Reboots | Not independently established |
-
-The combined host-level diagnostics and documented packet observations establish that the original local reachability failure was successfully resolved.
+The original guided documentation establishes successful ARP resolution following the repair but does not establish an exact final neighbor-state transcript.
 
 ---
 
-## 23. Supplementary Security Considerations
+## 25. Recommended Troubleshooting Methodology
+
+The following methodology provides a reusable approach for investigating same-subnet IPv4 connectivity failures.
+
+It is a supplementary diagnostic reference rather than a claim that every step was executed in this exact order during the original ticket.
+
+### Step 1 — Verify IP Configuration
+
+Confirm:
+
+- Source IPv4 address.
+- Destination IPv4 address.
+- Subnet prefix.
+- Expected network interface.
+- Expected local network.
+
+### Step 2 — Verify Interface State
+
+Inspect the source interface and, when accessible, the destination interface.
+
+Determine whether the relevant interfaces are administratively enabled and operational.
+
+### Step 3 — Reproduce the Connectivity Failure
+
+Use ping to test the affected destination.
+
+Record the observed response, diagnostic messages, and packet loss.
+
+### Step 4 — Verify Route Selection
+
+Use ip route get to determine the selected route, interface, and source address.
+
+Establish whether the destination should be reached directly or through a gateway.
+
+### Step 5 — Inspect the Neighbor Table
+
+Use ip neigh to inspect the relevant destination or next-hop mapping.
+
+Identify incomplete, failed, or otherwise relevant neighbor states.
+
+### Step 6 — Capture Relevant Traffic
+
+Capture ARP and ICMP traffic on the appropriate interface.
+
+Repeat the original connectivity test while capturing traffic.
+
+### Step 7 — Analyze ARP Communication
+
+Determine whether:
+
+- ARP requests are transmitted.
+- Requests target the expected IPv4 address.
+- The Ethernet destination is appropriate.
+- Corresponding replies are received.
+- The returned hardware address matches the expected neighbor.
+
+### Step 8 — Inspect the Destination
+
+If route selection is appropriate but ARP resolution fails, inspect the destination interface and local network configuration.
+
+Do not assume the destination interface is down based solely on unanswered ARP requests.
+
+### Step 9 — Identify the Root Cause
+
+Correlate source diagnostics, packet observations, and destination configuration.
+
+Determine the specific condition preventing communication.
+
+### Step 10 — Apply the Targeted Correction
+
+Correct the identified problem without introducing unnecessary routing, firewall, or unrelated service changes.
+
+For this documented ticket, the correction was:
+
+```bash
+sudo ip link set enp0s8 up
+```
+
+### Step 11 — Verify Interface and Address Configuration
+
+Confirm that the affected interface is enabled and retains the expected IPv4 configuration.
+
+### Step 12 — Repeat the Original Connectivity Test
+
+Repeat the ping test from the original source.
+
+Verify successful communication.
+
+### Step 13 — Capture Post-Resolution Traffic
+
+Verify successful ARP resolution and subsequent ICMP Echo Request/Reply communication.
+
+### Step 14 — Correlate the Evidence
+
+Compare the original failure and post-resolution observations.
+
+Distinguish directly captured packet evidence from host-level configuration evidence.
+
+### Step 15 — Document the Ticket
+
+Record:
+
+- Initial symptoms.
+- Diagnostic commands.
+- Route selection.
+- Neighbor-table findings.
+- Packet observations.
+- Destination interface findings.
+- Root cause.
+- Corrective action.
+- Post-resolution verification.
+- Supporting evidence.
+- Remaining evidence limitations.
+
+---
+
+## 26. Security Considerations
 
 ### Confidentiality
 
-ARP communication exposes local IPv4-to-MAC address associations.
+ARP and ordinary IPv4 ICMP communication do not inherently provide application-data encryption.
 
-ICMP communication may expose:
+The supplied captures expose information including:
 
-- Network endpoint information.
-- ICMP message types and codes.
-- ICMP identifiers.
-- Sequence numbers.
-- Unencrypted Echo data.
-- Other information associated with the captured communication.
+- Private IPv4 addresses.
+- MAC addresses.
+- ARP operation codes.
+- ICMP message types.
+- ICMP identifiers and sequence numbers.
+- Packet timing.
+- ICMP data bytes.
 
-Private lab IPv4 addresses and virtual network adapter MAC addresses do not automatically constitute high-risk confidential information.
+The original packet captures were preserved without modification.
 
-Their publication suitability depends on the surrounding environment and associated information.
-
-The exact contents of the original ICMP payloads require raw capture verification.
-
-No claim is made that the original captures have been independently verified as free of credentials, sensitive data, or unintended application payloads.
-
----
+Technical evidence verification and public publication suitability remain separate considerations.
 
 ### Integrity
 
-Traditional ARP does not provide cryptographic authentication of IPv4-to-MAC address associations.
+ARP does not inherently authenticate the claimed IPv4-to-MAC address mapping.
 
-In an untrusted Layer 2 environment, forged ARP messages could potentially manipulate neighbor information and redirect or disrupt communication.
+Incorrect or malicious ARP mappings can interfere with legitimate local network communication.
 
-No ARP spoofing or poisoning event is established by the original guided troubleshooting document.
+No ARP spoofing, poisoning, or malicious activity was established in this ticket.
 
-Original packet captures should be preserved as evidence.
-
-Any sanitized or recreated publication artifact should be clearly identified and must not be represented as an unchanged original capture.
-
-The binary integrity and preservation status of the original PCAP files have not been independently established during the current documentation review.
-
----
+The documented root cause was an unavailable destination interface.
 
 ### Availability
 
-The unavailable destination interface prevented successful neighbor resolution and normal local IPv4 communication.
+An unavailable network interface can prevent local address resolution and subsequent IPv4 communication.
 
-This represented a controlled availability failure affecting access to Server02 through its private network interface.
+The documented failure affected communication availability between the two virtual machines.
 
-Restoring the interface resolved the documented connectivity problem.
+Restoring the interface corrected the identified availability problem.
 
-The exercise does not establish that every other interface or application service on Server02 was unavailable during the failure.
+### Least-Change Troubleshooting
 
-Successful ARP resolution and ICMP communication establish restored local connectivity within the documented scope.
+The documented corrective action addressed the affected interface directly.
 
----
+No unnecessary firewall, routing, or unrelated service configuration changes were documented.
 
-### Recommended Improvements
+### Supplementary Production Considerations
 
-In managed environments:
+Depending on the environment, additional considerations may include:
 
-- Monitor network interface availability and operational state.
-- Verify IP addressing and subnet configuration.
-- Investigate failed neighbor entries before unnecessarily modifying valid routes.
-- Verify virtual network attachments when troubleshooting virtual machines.
-- Correlate ARP behavior with host-level interface diagnostics.
-- Monitor unexpected changes in IPv4-to-MAC address associations.
-- Use appropriate Layer 2 protections where supported by the network infrastructure.
-- Verify restored application connectivity when an incident affects application services.
-- Verify persistent network configuration when a permanent repair is required.
-- Preserve original packet evidence before preparing sanitized publication copies.
+- Interface-state monitoring.
+- Network configuration change tracking.
+- Switch port and VLAN verification.
+- Authorized ARP inspection controls.
+- Network availability monitoring.
+- Persistent network configuration review.
 
-These recommendations are supplementary security and operational considerations.
-
-They are not presented as additional corrective actions performed during the original guided exercise.
-
-The original screenshots and packet captures require confidentiality, integrity, and publication suitability review before public release.
+These are supplementary recommendations rather than additional activities completed during the original guided ticket.
 
 ---
 
-## 24. Key Troubleshooting Findings
+## 27. Key Technical Terminology
 
-- A valid IPv4 route does not guarantee destination reachability.
-- Same-subnet IPv4 communication normally does not require a default gateway.
-- Normal unicast IPv4 communication over Ethernet requires an appropriate destination hardware address.
-- A FAILED neighbor entry can identify a problem beyond route selection.
-- Repeated unanswered ARP requests indicate unsuccessful local address resolution within the observed interval.
-- Unanswered ARP requests alone do not establish the underlying cause.
-- Destination interface state must be verified independently.
-- Administrative interface state and operational connectivity are distinct.
-- An interface restoration command does not independently establish persistent configuration.
-- The Ethernet destination address and ARP target hardware address are separate fields.
-- ARP requests may use broadcast or unicast Ethernet destinations.
-- Ethernet padding does not change the length of the ARP message itself.
-- Successful ARP resolution enables subsequent normal unicast IPv4 communication.
-- ICMP identifiers and sequence numbers support request/reply correlation.
-- A host-level Destination Host Unreachable message does not independently establish the presence of a captured ICMP error packet.
-- Capture-observed response intervals should not be treated as universal latency measurements.
-- Successful ping communication does not independently verify every application service.
-- Packet evidence should be correlated with host-level diagnostics when establishing root cause.
-- Additional packet exchanges should be documented without inventing unsupported internal host behavior.
-
----
-
-## 25. Skills Demonstrated
-
-- Structured network troubleshooting.
-- Linux network interface diagnostics.
-- IPv4 addressing and subnet interpretation.
-- Linux route-selection analysis.
-- Linux neighbor-table inspection.
-- ARP failure analysis.
-- Local IPv4 connectivity troubleshooting.
-- Ethernet broadcast communication analysis.
-- MAC address resolution.
-- ICMP Echo Request/Reply analysis.
-- Layer 2 and Layer 3 failure isolation.
-- tcpdump packet capture.
-- Wireshark ARP and ICMP analysis.
-- Host-level and packet-level evidence correlation.
-- Controlled network interface restoration.
-- Evidence-based root-cause identification.
-- Post-resolution connectivity verification.
-- Structured troubleshooting ticket documentation.
-
-### Supplementary Technical Analysis Topics
-
-The ticket also includes supporting technical references covering:
-
-- Linux neighbor-state interpretation.
-- Ethernet and ARP header structure.
-- Ethernet broadcast and unicast communication.
-- Ethernet frame lengths and padding.
-- ICMP header structure.
-- ICMP identifier and sequence-number correlation.
-- ICMP payload comparison.
-- IPv4 and ICMP protocol overhead.
-- Packet timing interpretation.
-- Possible neighbor reachability verification.
-- ARP-related security considerations.
-
-These supplementary topics are distinguished from packet-specific observations established by the original guided troubleshooting documentation.
-
----
-
-## 26. Portfolio Evidence
-
-| Evidence | Description |
+| Term | Full Meaning |
 |---|---|
-| Screenshot #13 | Host Reachability Failure Linux Evidence |
-| Screenshot #14 | ARP Resolution Failure Packet Analysis (Linux + Wireshark) |
-| Screenshot #15 | ARP & ICMP Reachability Success Verification (Linux + Wireshark) |
-| `Scenario_05_Host_Reachability_Failure.pcap` | Three unanswered broadcast ARP requests |
-| `Scenario_05_Host_Reachability_Success.pcap` | Successful ARP resolution and ICMP communication |
+| ARP | Address Resolution Protocol |
+| ICMP | Internet Control Message Protocol |
+| ICMPv6 | Internet Control Message Protocol Version 6 |
+| IP | Internet Protocol |
+| IPv4 | Internet Protocol Version 4 |
+| MAC | Media Access Control |
+| NIC | Network Interface Card |
+| OSI | Open Systems Interconnection |
+| TTL | Time to Live |
+| PCAP | Packet Capture |
+| CLI | Command-Line Interface |
+| NAT | Network Address Translation |
+| VLAN | Virtual Local Area Network |
+| DNS | Domain Name System |
+| NOC | Network Operations Center |
+| NUD | Neighbor Unreachability Detection |
 
-The screenshot descriptions and numbering follow the original guided troubleshooting documentation.
+### ARP
 
-The failure and success PCAP filenames follow the existing repository documentation.
+Resolves IPv4 addresses to hardware addresses on applicable local networks.
 
-### Historical Supplementary Success Capture Analysis
+### ICMP
 
-The original repository Markdown additionally describes two successful ICMP exchanges and a reverse-direction unicast ARP exchange.
+Supports IP-layer diagnostic and control messaging.
 
-These additional packet-specific observations require original success PCAP verification.
+### MAC Address
 
-The additional reverse-direction ARP exchange is not attributed to screenshot #15 without separate visual verification.
+An identifier used for local data-link communication.
+
+### Broadcast
+
+Communication directed to all applicable recipients within a broadcast domain.
+
+### Unicast
+
+Communication directed to a specific destination.
+
+### Neighbor Table
+
+A Linux networking structure containing information about adjacent network destinations and their address mappings or reachability states.
+
+### Direct Route
+
+A route that reaches a destination through a directly connected network without requiring an intermediate gateway under the selected configuration.
+
+### Default Gateway
+
+A next-hop router commonly used for destinations that do not match a more specific route.
+
+### Interface Administrative State
+
+Indicates whether a network interface has been enabled or disabled through configuration.
+
+Administrative state and operational connectivity are related but distinct.
+
+### EtherType
+
+An Ethernet header field identifying the encapsulated protocol.
+
+### TTL
+
+An IPv4 header field that limits packet forwarding lifetime.
+
+The captured ICMP packets contain an observed TTL of 64.
+
+### ICMP Identifier
+
+A field that can help correlate ICMP Echo Requests with their corresponding Echo Replies.
+
+### ICMP Sequence Number
+
+A field used to distinguish individual Echo Request/Reply exchanges.
+
+### tcpdump
+
+A command-line packet capture and analysis utility.
+
+### Wireshark
+
+A graphical network protocol analyzer used to inspect captured network traffic.
+
+### iproute2
+
+A collection of Linux networking utilities that includes the ip command.
+
+### VirtualBox Internal Network
+
+A virtual networking mode allowing participating virtual machines to communicate through an isolated virtual network.
+
+### VirtualBox NAT
+
+A virtual networking mode that provides external connectivity through network address translation.
+
+The documented failure involved the private internal network rather than an established failure of the external NAT network.
+
+---
+
+## 28. Key Troubleshooting Findings
+
+- A valid route does not guarantee destination reachability.
+- Correct IPv4 addressing does not establish successful Ethernet communication.
+- Local unicast IPv4 delivery requires a usable next-hop hardware address.
+- ARP resolves IPv4 addresses to hardware addresses on applicable local networks.
+- Same-subnet communication does not ordinarily require a default gateway.
+- A FAILED neighbor entry indicates unsuccessful neighbor resolution or reachability verification.
+- A FAILED neighbor entry does not independently identify the underlying cause.
+- Repeated unanswered ARP requests establish a neighbor-resolution symptom.
+- Unanswered ARP requests alone do not prove that the destination interface is down.
+- Destination interface inspection established the specific root cause.
+- The failure capture contained no ICMP packets.
+- A terminal diagnostic must not be misrepresented as a captured ICMP packet.
+- The documented corrective command restored the affected interface.
+- Successful ARP communication resumed following the repair.
+- ICMP Echo Request/Reply communication established restored IPv4 reachability.
+- ARP requests can use either broadcast or unicast Ethernet delivery.
+- The Ethernet destination and ARP target hardware address are separate fields.
+- The successful capture contains an additional reverse-direction unicast ARP exchange.
+- Exact neighbor-state transitions cannot be established from that exchange alone.
+- Successful ping does not establish application service availability.
+- Captured frame lengths do not necessarily represent complete physical Ethernet transmission sizes.
+- Packet timestamp differences should not be treated as isolated application processing times.
+- Host-level and packet-level evidence provide complementary diagnostic information.
+- Original packet evidence should be preserved without unsupported modification.
+- Technical conclusions should remain within the scope of the available evidence.
+
+---
+
+## 29. Technical Interview Review
+
+### How Would You Explain This Ticket During an Interview?
+
+I completed a guided troubleshooting ticket involving a local IPv4 connectivity failure between two Ubuntu Server virtual machines.
+
+Server01 could no longer reach Server02 at 192.168.50.20.
+
+The ping test reported Destination Host Unreachable and 100% packet loss.
+
+I used ip route get to verify that Server01 still selected the correct direct route through enp0s8.
+
+I then inspected the neighbor table using ip neigh and found that the destination neighbor entry was FAILED.
+
+This indicated that the problem involved local neighbor resolution rather than incorrect route selection.
+
+I captured ARP and ICMP traffic using tcpdump and analyzed the capture in Wireshark.
+
+The failure capture showed three broadcast ARP requests for Server02's IPv4 address, but no corresponding ARP replies or ICMP packets.
+
+I inspected Server02 and identified that its private network interface, enp0s8, was down.
+
+I restored the interface using sudo ip link set enp0s8 up and verified its expected IPv4 configuration.
+
+Following the repair, Server01 successfully resolved Server02's MAC address and ICMP communication resumed.
+
+During subsequent portfolio verification, both original packet captures were inspected in greater detail.
+
+The failure capture contained three unanswered ARP requests.
+
+The successful capture contained two ARP requests, two ARP replies, two ICMP Echo Requests, and two ICMP Echo Replies.
+
+The main lesson was that correct route selection does not guarantee successful destination reachability. Local IPv4 communication also depends on an operational network interface and successful neighbor resolution.
+
+---
+
+### Why Did You Start With Connectivity Testing?
+
+I needed to reproduce the reported failure and establish the observed symptom before making configuration changes.
+
+The ping test confirmed that Server01 could not successfully communicate with Server02.
+
+### Why Did You Use ip route get?
+
+It identifies the route selected for a specific destination, including the outgoing interface and applicable source address.
+
+I used it to establish that Server01 still selected the correct direct path through enp0s8.
+
+### Why Was the Routing Table Not the Root Cause?
+
+The documented route selection remained appropriate.
+
+The problem occurred because the destination interface was unavailable and could not participate in the required ARP communication.
+
+### Why Did You Use ip neigh?
+
+It displays information about neighboring network destinations.
+
+I used it to inspect the destination's neighbor-resolution state and identified the FAILED entry.
+
+### What Does FAILED Mean?
+
+It indicates that the applicable neighbor-resolution or reachability process failed.
+
+It does not independently establish why the failure occurred.
+
+### What Does ARP Stand For?
+
+Address Resolution Protocol.
+
+### Why Is ARP Necessary?
+
+A host needs a usable next-hop hardware address to transmit normal unicast IPv4 traffic over Ethernet.
+
+ARP provides the required IPv4-to-MAC address resolution.
+
+### Why Did Server01 Send ARP Requests?
+
+Server01 needed to resolve the hardware address associated with 192.168.50.20 before normal unicast IPv4 communication could proceed.
+
+### Why Were the Initial ARP Requests Broadcast?
+
+The destination hardware address was being resolved.
+
+Broadcast delivery allowed the request to reach applicable recipients within the local broadcast domain.
+
+### What Is the Ethernet Broadcast Address?
+
+```text
+ff:ff:ff:ff:ff:ff
+```
+
+### Why Was the ARP Target MAC Address All Zeros?
+
+The request was seeking the target hardware address.
+
+The all-zero target hardware field is distinct from the Ethernet destination address.
+
+### Does ARP Always Use Broadcast Requests?
+
+No.
+
+ARP requests can also use unicast Ethernet delivery.
+
+The successful capture contains a reverse-direction unicast ARP request from Server02.
+
+### What Is the Difference Between ARP and DNS?
+
+ARP resolves IPv4 addresses to hardware addresses on applicable local networks.
+
+DNS resolves domain names and other DNS records.
+
+### Why Did You Use tcpdump?
+
+It allowed me to capture ARP and ICMP traffic on the relevant Linux network interface.
+
+### Why Did You Use Wireshark?
+
+It allowed me to inspect the captured ARP requests and determine whether corresponding replies were present.
+
+It also helped verify successful ARP and ICMP communication following the repair.
+
+### Did the Unanswered ARP Requests Prove the Interface Was Down?
+
+No.
+
+They established that neighbor resolution was unsuccessful during the captured interval.
+
+Inspecting Server02 established that its private interface was down.
+
+### What Was the Root Cause?
+
+Server02's private network interface, enp0s8, was down.
+
+This prevented Server02 from participating in the required ARP communication.
+
+### How Did You Correct the Failure?
+
+I restored the affected interface using:
+
+```bash
+sudo ip link set enp0s8 up
+```
+
+### Why Did You Use ip link Instead of ip route?
+
+The identified problem involved the network interface state rather than route selection.
+
+The ip link command manages network interface properties.
+
+### Did You Change the Default Gateway?
+
+No gateway change was documented.
+
+Both hosts were on the same directly connected IPv4 subnet.
+
+### Did You Modify Firewall Rules?
+
+No firewall modification was documented.
+
+The identified root cause was the unavailable destination interface.
+
+### Did You Modify Netplan?
+
+No Netplan configuration change was documented as part of the repair.
+
+The corrective action restored the affected interface's runtime administrative state.
+
+### Does ip link set enp0s8 up Guarantee Persistent Configuration?
+
+No.
+
+It enables the interface administratively at runtime.
+
+Persistent configuration depends on the system's network configuration and management mechanisms.
+
+### Why Were No ICMP Packets Captured During the Failure?
+
+The required neighbor resolution did not complete.
+
+Normal unicast IPv4 delivery could not proceed through the intended Ethernet path.
+
+### Was Destination Host Unreachable Captured as an ICMP Packet?
+
+No.
+
+It was a Linux terminal diagnostic.
+
+The supplied failure PCAP contains three ARP requests and no ICMP packets.
+
+### What Does ICMP Stand For?
+
+Internet Control Message Protocol.
+
+### What Is the Difference Between an Echo Request and Echo Reply?
+
+An Echo Request uses ICMPv4 type 8.
+
+An Echo Reply uses ICMPv4 type 0.
+
+They can be correlated using their identifier and sequence numbers.
+
+### How Did You Verify the Repair?
+
+I verified that the affected interface returned to the UP state with its expected IPv4 configuration.
+
+Successful ARP resolution and ICMP Echo Request/Reply communication subsequently confirmed restored connectivity.
+
+### How Many Packets Were in the Failure Capture?
+
+Three packets.
+
+All three were broadcast ARP requests targeting Server02.
+
+### How Many Packets Were in the Successful Capture?
+
+Eight packets:
+
+- Two ARP requests.
+- Two ARP replies.
+- Two ICMP Echo Requests.
+- Two ICMP Echo Replies.
+
+### Why Were There Two ARP Exchanges?
+
+The initial exchange resolved Server02's hardware address.
+
+A later reverse-direction unicast ARP request from Server02 received a reply from Server01.
+
+The additional exchange is consistent with neighbor reachability verification, but the exact operating system state transition was not established.
+
+### What Is the Difference Between Layer 2 and Layer 3?
+
+Layer 2 handles local data-link communication, including Ethernet frames and MAC addresses.
+
+Layer 3 handles network-layer addressing and routing, including IPv4 and ICMP.
+
+This ticket demonstrated how unsuccessful local address resolution can prevent normal IPv4 communication despite correct route selection.
+
+### Does Successful Ping Prove That SSH or HTTP Works?
+
+No.
+
+Successful ping establishes ICMP/IP reachability under the tested conditions.
+
+SSH and HTTP require separate service-level verification.
+
+### What Would You Investigate if ARP Still Failed After Restoring the Interface?
+
+I would verify both hosts' IPv4 configurations, interface states, virtual network membership, neighbor entries, and packet observations.
+
+In a switched network, I would also investigate relevant switch ports and VLAN configuration.
+
+These are supplementary troubleshooting considerations rather than additional actions performed during the original ticket.
+
+### Why Is This Ticket Relevant to NOC Work?
+
+It demonstrates structured fault isolation across interface availability, local Ethernet communication, IPv4 route selection, and neighbor resolution.
+
+It also demonstrates how to use packet evidence to narrow the investigation before applying corrective changes.
+
+### Why Is This Ticket Relevant to Linux Administration?
+
+It demonstrates Linux interface management, route inspection, neighbor-table analysis, packet capture, and post-resolution connectivity verification.
+
+### Why Is This Ticket Relevant to Technical Support?
+
+It demonstrates symptom reproduction, diagnostic evidence collection, root-cause identification, targeted corrective action, and verification of restored communication.
+
+---
+
+## 30. Skills Demonstrated
+
+### Network Troubleshooting
+
+- IPv4 connectivity testing.
+- Same-subnet communication analysis.
+- Route selection verification.
+- Local neighbor-resolution troubleshooting.
+- Ethernet communication analysis.
+- Layer 2 and Layer 3 fault isolation.
+- Destination interface troubleshooting.
+- Targeted connectivity restoration.
+
+### Linux Administration
+
+- Linux command-line diagnostics.
+- iproute2 networking utilities.
+- Interface configuration inspection.
+- Runtime interface state management.
+- Routing information inspection.
+- Neighbor-table analysis.
+- ICMP connectivity testing.
+
+### Packet Analysis
+
+- tcpdump packet capture.
+- Wireshark protocol analysis.
+- Ethernet source and destination inspection.
+- ARP request/reply interpretation.
+- Broadcast ARP analysis.
+- Unicast ARP analysis.
+- IPv4 and ICMP packet inspection.
+- ICMP Echo Request/Reply correlation.
+- Host-level and packet-level evidence correlation.
+
+### Subsequent Portfolio Evidence Verification
+
+- Direct raw PCAP inspection.
+- Complete packet-count verification.
+- Ethernet address verification.
+- ARP field verification.
+- ARP operation-code verification.
+- ICMP identifier verification.
+- ICMP sequence-number verification.
+- ICMP type and code verification.
+- IPv4 TTL verification.
+- Packet timestamp comparison.
+- Captured frame length reconciliation.
+- PCAP file size reconciliation.
+- Original packet evidence preservation.
+
+These subsequent evidence-verification activities are distinguished from the original guided troubleshooting ticket.
+
+### Security and IT Operations
+
+- Availability-focused troubleshooting.
+- Least-change corrective actions.
+- Evidence integrity awareness.
+- Evidence confidentiality awareness.
+- Structured technical troubleshooting.
+- Root-cause analysis.
+- Post-resolution verification.
+- Technical troubleshooting ticket documentation.
+
+---
+
+## 31. Portfolio Evidence
+
+The corrected guided portfolio evidence document contains three numbered screenshots associated with this ticket.
+
+### Screenshot #13 — Host Reachability Failure Linux Evidence
+
+This exhibit demonstrates:
+
+- Failed connectivity testing from Server01.
+- Destination Host Unreachable.
+- 100% packet loss.
+- Valid route selection through enp0s8.
+- A FAILED neighbor entry for 192.168.50.20.
+
+### Evidence Attribution
+
+The screenshot establishes that route selection remained appropriate while destination communication and neighbor resolution were unsuccessful.
+
+It does not independently establish the destination interface state.
+
+---
+
+### Screenshot #14 — ARP Resolution Failure Packet Analysis
+
+This exhibit demonstrates:
+
+- Three broadcast ARP requests.
+- Server01 as the requesting host.
+- Server02's IPv4 address as the target.
+- An all-zero ARP target hardware address.
+- No corresponding ARP reply.
+
+### Raw PCAP Correlation
+
+The supplied failure capture contains:
+
+- Three complete packet records.
+- Three broadcast Ethernet ARP requests.
+- Source MAC 08:00:27:5f:d0:27.
+- Source IPv4 192.168.50.10.
+- Target IPv4 192.168.50.20.
+- No ARP replies.
+- No ICMP packets.
+- A recorded duration of 2.087242 seconds.
+
+### Evidence Limitation
+
+The unanswered requests establish unsuccessful ARP resolution during the captured interval.
+
+The destination interface inspection established the specific underlying cause.
+
+---
+
+### Screenshot #15 — ARP and ICMP Reachability Success Verification
+
+This exhibit demonstrates:
+
+- Successful ARP request/reply communication.
+- Server02's IPv4-to-MAC address mapping.
+- Successful ICMP Echo Request/Reply communication.
+- Restored connectivity between the two hosts.
+
+### Raw PCAP Correlation
+
+The supplied successful capture contains:
+
+- Eight complete packet records.
+- Two ARP requests.
+- Two ARP replies.
+- Two ICMP Echo Requests.
+- Two ICMP Echo Replies.
+- An initial broadcast ARP exchange.
+- An additional reverse-direction unicast ARP exchange.
+- A recorded duration of 5.277398 seconds.
+
+### Evidence Attribution
+
+The interface restoration command is documented in the guided incident documentation.
+
+The command itself is not pictured in Screenshot #15.
+
+The screenshot establishes successful ARP and ICMP communication following the documented repair.
+
+The complete eight-packet sequence is independently established by the supplied successful PCAP.
+
+---
+
+### Raw Evidence Files
+
+- `Scenario_05_Host_Reachability_Failure(1).pcap`
+- `Scenario_05_Host_Reachability_Success(1).pcap`
+
+### Evidence Summary
+
+| Evidence | Supported Observation |
+|---|---|
+| Guided Incident Documentation | Troubleshooting and repair sequence |
+| Screenshot #13 | Failed ping, valid route, FAILED neighbor |
+| Screenshot #14 | Unanswered ARP requests |
+| Screenshot #15 | Restored ARP and ICMP communication |
+| Failure PCAP | Three broadcast ARP requests |
+| Success PCAP | Eight-packet successful communication sequence |
+| Both PCAPs | Verified endpoint MAC and IPv4 fields |
+| Success PCAP | Two successful ICMP request/reply pairs |
+| Success PCAP | Additional reverse-direction ARP exchange |
 
 ### Evidence Verification Status
 
 | Evidence Component | Status |
 |---|---|
-| Original Guided Troubleshooting Documentation | Reviewed |
-| Repository Markdown | Reviewed and Updated |
-| Screenshot #13 | Visual verification pending |
-| Screenshot #14 | Visual verification pending |
-| Screenshot #15 | Visual verification pending |
-| Failure PCAP | Raw packet verification pending |
-| Success PCAP | Raw packet verification pending |
-| PCAP Confidentiality Review | Pending |
-| PCAP Integrity Verification | Pending |
-| PCAP Publication Suitability | Pending |
+| Original Guided Documentation | Reviewed |
+| Repository Markdown | Reviewed and reconciled |
+| Screenshots #13–15 | Previously visually reviewed |
+| Failure PCAP | Available and verified |
+| Success PCAP | Available and verified |
+| Original PCAP Integrity | Preserved |
+| Total Packet Records | 11 — verified |
+| Final Repository Evidence Placement | Pending verification |
 
-The original repository Markdown identifies both failure and success PCAP files for supplementary packet analysis.
+The original supplied PCAPs remain available within the corrected master archive.
 
-Their current standalone availability and contents require separate verification.
-
-The historical supplementary packet analysis remains preserved in the original repository Markdown contained in the supplied repository ZIP.
-
-Screenshot and PCAP publication remain subject to the separate evidence verification process.
+No unverified GitHub evidence download path is provided.
 
 ---
 
-## 27. Source Documentation
+## 32. Source Documentation
 
-This ticket is based on the original Homelab 2 documentation:
+This ticket is supported by the following corrected Homelab 2 documentation:
 
 - `Wireshark_Guided_Incident_Documentation_FINAL.docx`
-- `Linux_Primary_Lab_Document_FINAL.docx`
-- `Lab_2_Wireshark_Foundation(1).docx`
+- `Wireshark_Guided_Portfolio_Evidence_FINAL.docx`
 
-The original guided troubleshooting document establishes:
+### Raw Evidence Sources
 
-- The reported local connectivity failure.
+- `Scenario_05_Host_Reachability_Failure(1).pcap`
+- `Scenario_05_Host_Reachability_Success(1).pcap`
+
+### Guided Incident Documentation
+
+The guided incident document establishes:
+
+- The reported local IPv4 connectivity failure.
 - Destination Host Unreachable.
-- The original 100% ping packet loss.
-- Valid direct route selection through enp0s8.
-- The documented route inspection command.
-- The documented neighbor inspection command.
+- 100% ping packet loss.
+- Appropriate direct route selection.
+- Use of ip route get.
+- Use of ip neigh.
 - The FAILED neighbor entry.
-- tcpdump and Wireshark usage.
+- Use of tcpdump and Wireshark.
 - Three unanswered broadcast ARP requests.
-- The all-zero ARP target hardware address.
-- The absence of ICMP traffic in the failure capture.
-- Server02's private interface being down.
+- Absence of ICMP traffic in the failure capture.
+- Server02's private interface down condition.
+- The identified interface-related root cause.
 - The documented interface restoration command.
-- The restored UP interface state.
-- The restored 192.168.50.20/24 IPv4 address.
+- Restoration of the expected IPv4 configuration.
 - Successful ARP resolution.
 - Server02's MAC address.
-- Successful ICMP Echo Request/Reply communication.
-- Successful subsequent ping communication.
-- Restored local Layer 2 and Layer 3 communication.
-- Portfolio screenshot references #13 through #15.
+- Successful ICMP communication.
+- Restored local IPv4 connectivity.
 
-The Linux primary lab and foundational Wireshark documentation provide supporting network architecture and endpoint configuration context.
+### Guided Portfolio Evidence Documentation
 
-Standard protocol explanations, reconstructed commands, supplementary diagnostic references, display filters, and security recommendations are distinguished from explicitly documented troubleshooting actions and packet observations.
+The portfolio evidence document establishes:
 
-Exact packet-specific measurements requiring raw PCAP verification are not presented as independently verified evidence.
+- Screenshot #13 — Host Reachability Failure Linux Evidence.
+- Screenshot #14 — ARP Resolution Failure Packet Analysis.
+- Screenshot #15 — ARP and ICMP Reachability Success Verification.
+- The distinction between valid route selection and failed neighbor resolution.
+- The distinction between the documented interface restoration and the successful packet evidence.
+- The correlation between the original failure and post-resolution communication.
+
+### Subsequent Raw PCAP Verification
+
+The supplied captures independently establish:
+
+- Complete packet counts.
+- Complete captured frame lengths.
+- Complete PCAP file sizes.
+- Ethernet source and destination addresses.
+- ARP sender and target fields.
+- ARP operation codes.
+- Broadcast and unicast ARP delivery.
+- Both endpoint MAC addresses.
+- Three unanswered failure requests.
+- Absence of ICMP traffic in the failure capture.
+- Two successful ARP exchanges.
+- Two successful ICMP request/reply pairs.
+- ICMP identifiers and sequence numbers.
+- ICMP types and codes.
+- IPv4 TTL values.
+- ICMP data lengths.
+- Request/reply timestamp differences.
+- Complete capture durations.
+
+General protocol explanations, supplementary diagnostic commands, additional display filters, security considerations, and interview preparation material are distinguished from explicitly documented troubleshooting actions.
 
 ---
 
-## 28. Related Documentation
+## 33. Related Documentation
 
 - [Guided Linux and Wireshark Troubleshooting](README.md)
 - [Foundational Wireshark Exercises](../foundational-exercises/README.md)
-- [FND-002 — ARP Request and Reply](../foundational-exercises/FND-002-arp-request-reply.md)
-- [FND-003 — ICMP Echo Request and Reply](../foundational-exercises/FND-003-icmp-echo-request-reply.md)
+- [FND-002 — ARP Request/Reply](../foundational-exercises/FND-002-arp-request-reply.md)
+- [FND-003 — ICMP Echo Request/Reply](../foundational-exercises/FND-003-icmp-echo-request-reply.md)
 - [INC-001 — TCP Service Unreachable](INC-001-tcp-service-unreachable.md)
 - [INC-002 — DNS Resolution Failure](INC-002-dns-resolution-failure.md)
 - [INC-003 — SSH Public-Key Authentication Failure](INC-003-ssh-authentication-failure.md)
 - [INC-004 — HTTP 403 Forbidden](INC-004-http-403-forbidden.md)
 - [Linux and Wireshark Troubleshooting](../README.md)
 
+### Relationship to FND-002
+
+FND-002 demonstrates successful foundational ARP request/reply communication.
+
+INC-005 applies those concepts to a neighbor-resolution failure caused by an unavailable destination interface.
+
+Both exercises demonstrate the relationship between IPv4 addresses and Ethernet MAC addresses.
+
+### Relationship to FND-003
+
+FND-003 demonstrates successful foundational ICMP Echo Request/Reply communication.
+
+INC-005 demonstrates how failed neighbor resolution can prevent normal ICMP communication and how restoring ARP resolution allows IPv4 connectivity to resume.
+
+### Relationship to INC-001
+
+INC-001 demonstrates TCP service reachability problems.
+
+INC-005 demonstrates a lower-layer connectivity failure that prevents normal IPv4 delivery before transport-layer service communication can be established.
+
+### Relationship to INC-002
+
+INC-002 demonstrates unsuccessful DNS resolution despite underlying IP connectivity.
+
+INC-005 demonstrates a local IPv4 reachability failure involving ARP and destination interface availability.
+
+### Relationship to INC-003
+
+INC-003 demonstrates unsuccessful SSH authentication despite successful TCP connectivity and SSH transport negotiation.
+
+INC-005 demonstrates a lower-layer failure involving neighbor resolution and destination interface availability.
+
+### Relationship to INC-004
+
+INC-004 demonstrates unsuccessful HTTP resource access despite operational TCP communication.
+
+INC-005 demonstrates a failure occurring before normal IPv4 communication can reach the destination.
+
+These tickets collectively demonstrate the importance of identifying the specific layer and underlying cause of a communication failure.
+
+The foundational exercises and guided troubleshooting tickets remain separately classified.
+
 ---
 
-## 29. Final Status
+## 34. Scope and Limitations
 
-**Ticket Status:** Completed — Resolution Verified
+This ticket represents completed guided troubleshooting within a controlled Linux homelab.
 
-**Classification:** Guided Troubleshooting
+It does not represent a production incident or an independently completed troubleshooting ticket.
 
-**Environment:** Controlled Linux Homelab
+### Established by Original Documentation
 
-**Private Network:** VirtualBox Internal Network — labnet
+- Failed connectivity between Server01 and Server02.
+- Destination Host Unreachable.
+- 100% ping packet loss.
+- Appropriate direct route selection.
+- FAILED destination neighbor entry.
+- Unanswered ARP requests.
+- No ICMP traffic in the failure capture.
+- Server02's private interface down condition.
+- The documented interface restoration command.
+- Restoration of the expected IPv4 configuration.
+- Successful ARP resolution.
+- Successful ICMP communication.
+- Restored local IPv4 connectivity.
 
-**Root Cause:** Server02's private network interface enp0s8 was down
+### Established by Supplied Raw PCAPs
 
-**Original Connectivity Result:** Destination Host Unreachable
+- Three failure packet records.
+- Eight success packet records.
+- Complete captured frame lengths.
+- Complete PCAP file sizes.
+- Both endpoint MAC addresses.
+- Ethernet broadcast and unicast destinations.
+- ARP operation codes.
+- ARP sender and target fields.
+- Three unanswered broadcast ARP requests.
+- Absence of ICMP packets in the failure capture.
+- Two successful ARP request/reply exchanges.
+- Two successful ICMP Echo Request/Reply pairs.
+- ICMP identifiers and sequence numbers.
+- ICMP types and codes.
+- IPv4 TTL values.
+- ICMP data lengths.
+- Request/reply timestamp differences.
+- Complete capture durations.
 
-**Original Ping Packet Loss:** 100%
+### Not Independently Established
 
-**Route Selection:** Valid direct route
+The available evidence does not independently establish:
 
-**Original Neighbor State:** FAILED
+- Every exact historical connectivity-test command.
+- Complete original interface inspection command transcripts.
+- Complete original route command transcripts.
+- Complete original tcpdump capture commands.
+- The exact reason the destination interface was initially down.
+- Every internal Linux neighbor-state transition.
+- Exact configured neighbor retransmission timers.
+- The precise trigger for the reverse unicast ARP request.
+- Complete operating system packet queuing behavior.
+- Independent mathematical validation of every packet checksum.
+- Complete physical Ethernet transmission sizes.
+- Persistent interface configuration across future reboots.
+- Additional routing changes.
+- Additional firewall changes.
+- Netplan modifications.
+- Additional service restarts.
+- IPv6 Neighbor Discovery communication.
+- External Internet connectivity.
+- DNS service availability.
+- SSH service availability.
+- HTTP service availability.
+- Long-term network performance.
+- Production service availability.
+- Malicious ARP activity.
+- Byte-for-byte equivalence with separately retained historical captures.
 
-**Failure Capture:** Three unanswered broadcast ARP requests and no ICMP traffic
+The supplied PCAPs were directly inspected during subsequent portfolio verification.
 
-**Corrective Action:** Restored Server02's private network interface
+The original Wireshark exercise was not repeated.
 
-**Restored Interface State:** UP
+Supplementary diagnostic commands, protocol explanations, security recommendations, and interview preparation material do not represent additional completed troubleshooting activities.
 
-**Restored IPv4 Address:** 192.168.50.20/24
+---
 
-**Destination MAC Resolution:** Successful
+## 35. Final Status
 
-**Resolved Destination MAC Address:** 08:00:27:d3:71:b3
+| Category | Status |
+|---|---|
+| Ticket Status | Completed — Resolution Verified |
+| Classification | Guided Troubleshooting |
+| Environment | Controlled Linux Homelab |
+| Root Cause | Destination private interface down |
+| Source Route Selection | Appropriate |
+| Original Neighbor State | FAILED |
+| Original ARP Resolution | Unsuccessful |
+| Original ICMP Connectivity | Failed |
+| Corrective Action | Interface restoration |
+| Restored Interface | enp0s8 |
+| Expected Destination IPv4 | 192.168.50.20/24 |
+| Destination MAC | 08:00:27:d3:71:b3 |
+| Post-Repair ARP Resolution | Successful |
+| Post-Repair ICMP Connectivity | Successful |
+| Local IPv4 Connectivity | Restored |
+| Failure PCAP | Available and verified |
+| Success PCAP | Available and verified |
+| Original PCAP Integrity | Preserved |
+| Failure Packet Count | 3 — verified |
+| Success Packet Count | 8 — verified |
+| Repository Evidence Publication | Pending final verification |
 
-**Post-Resolution ICMP Communication:** Successful
+### Technical Outcome
 
-**Local IPv4 Connectivity:** Restored
+Server02's unavailable private network interface was identified as the underlying cause of the local IPv4 connectivity failure.
 
-**Technical Outcome:** Server01 retained a valid direct route toward Server02 but could not complete ARP resolution because Server02's private network interface was down. The affected interface was restored, successful ARP resolution was established, and ICMP Echo Request/Reply communication resumed.
+Server01 retained a valid direct route toward the destination but could not successfully resolve Server02's hardware address through ARP.
 
-This ticket demonstrates structured, evidence-based troubleshooting of local IPv4 reachability failures through route-selection analysis, neighbor-table inspection, ARP packet analysis, destination interface diagnostics, corrective interface restoration, and post-resolution connectivity verification.
+The destination neighbor entry was FAILED, and the supplied failure capture contained three unanswered broadcast ARP requests with no ICMP traffic.
 
-It represents a completed guided homelab troubleshooting exercise rather than an independent or production incident.
+Restoring Server02's enp0s8 interface reestablished successful ARP communication and normal IPv4 delivery.
+
+The supplied successful capture independently confirms two ARP request/reply exchanges and two ICMP Echo Request/Reply pairs.
+
+The complete successful capture contains eight packets, including an additional reverse-direction unicast ARP exchange.
+
+This ticket demonstrates structured, evidence-based troubleshooting across Linux network interface management, IPv4 routing, Ethernet communication, ARP neighbor resolution, ICMP diagnostics, packet analysis, targeted corrective action, and post-resolution connectivity verification.
+
+It represents a completed guided homelab troubleshooting ticket rather than an independent or production incident.
