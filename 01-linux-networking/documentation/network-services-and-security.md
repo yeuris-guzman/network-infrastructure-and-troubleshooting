@@ -33,7 +33,7 @@ Temporary configurations introduced during troubleshooting exercises are disting
 
 ## SSH Remote Administration
 
-Bidirectional SSH connectivity was established between Ubuntu-Server01 and Ubuntu-Server02 across the private internal network.
+Bidirectional SSH connectivity was established between Ubuntu-Server01 and Ubuntu-Server02 across the private internal IPv4 network.
 
 ### Hostname-Based Administration
 
@@ -65,7 +65,7 @@ This demonstrated the importance of verifying remote system identity after authe
 
 Bidirectional Ed25519 SSH public-key authentication was configured between both servers.
 
-Each server maintained its own key pair, with only the public key distributed to the remote account's `authorized_keys` file.
+Each server maintained its own key pair, with the public key distributed to the remote account's `authorized_keys` file.
 
 Representative key-management commands:
 
@@ -121,7 +121,7 @@ Representative command syntax:
 ssh -t labadmin@ubuntu-server02 "sudo command"
 ```
 
-The word `command` represents the administrative operation to be executed.
+The word `command` represents the authorized administrative operation to be executed.
 
 This demonstrated the distinction between remote authentication and authorization to perform privileged operations.
 
@@ -130,6 +130,8 @@ This demonstrated the distinction between remote authentication and authorizatio
 ## SSH Security Hardening
 
 OpenSSH was hardened on Server02 to restrict direct root access and password-based SSH authentication.
+
+Existing public-key authentication was verified before password authentication was disabled.
 
 ### Configuration Precedence Troubleshooting
 
@@ -198,7 +200,7 @@ sudo sshd -T
 |---|---|
 | `grep` | Identify active configuration directives and conflicting settings |
 | `ls -1` | Inspect SSH configuration filenames and ordering |
-| `sudo sshd -t` | Validate SSH configuration syntax |
+| `sudo sshd -t` | Validate SSH configuration syntax and key sanity |
 | `sudo sshd -T` | Display effective SSH server configuration |
 
 The configuration was validated before the SSH service was reloaded.
@@ -210,6 +212,10 @@ sudo systemctl reload ssh
 A new SSH connection from Server01 successfully authenticated using the existing SSH key.
 
 The effective authentication settings were verified rather than relying exclusively on the contents of an individual configuration file.
+
+Disabling password authentication does not independently establish that every other authentication method is disabled.
+
+Successful public-key authentication was verified through the documented SSH diagnostics.
 
 ---
 
@@ -305,6 +311,10 @@ HTTP/1.1 200 OK
 
 Successful HTTP responses confirmed application-layer connectivity independently of basic network reachability.
 
+IPv4 and IPv6 HTTP connectivity were verified.
+
+IPv6 SSH reachability was not established by these tests.
+
 ---
 
 ## Service Configuration and Maintenance
@@ -343,62 +353,28 @@ sudo tail -n 10 /var/log/nginx/error.log
 | pgrep | Identify matching processes |
 | journalctl | Review systemd service events |
 | Nginx Access Log | Examine recorded HTTP requests and response codes |
-| Nginx Error Log | Investigate recorded application errors and warnings |
+| Nginx Error Log | Investigate application errors and service-related problems |
 
-Process inspection identified an Nginx master process running as root and worker processes running under the less-privileged `www-data` account.
+Historical service events were distinguished from events associated with the current system boot.
 
-A controlled request for a nonexistent resource returned HTTP 404 and was confirmed in the Nginx access log.
+The `-b` option was used to restrict journal inspection to the current boot.
 
-No corresponding new error-log entry was observed during that test.
-
-This demonstrated that an HTTP error response does not necessarily produce a corresponding entry in every logging source.
+Process information, service state, listening sockets, application responses, and logs provide complementary diagnostic evidence.
 
 ---
 
 ## Host-Based Firewall — UFW
 
-UFW was configured on Server02 to control incoming network traffic.
+Uncomplicated Firewall (UFW) was used to restrict incoming network traffic on Server02 while maintaining required administrative and application connectivity.
 
-### Default Firewall Policy
+### Default Firewall Policies
 
-| Traffic Direction | Default Policy |
+| Traffic Direction | Policy |
 |---|---|
 | Incoming | Deny |
 | Outgoing | Allow |
 
-SSH access was permitted before enabling UFW to reduce the risk of remote administrative lockout.
-
-The initial firewall activation blocked remote HTTP access because TCP/80 had not yet been permitted.
-
-The HTTP access rule was added, and remote HTTP connectivity was restored.
-
-### Source-Based SSH Restrictions
-
-SSH access was subsequently restricted to Server01 using its internal IPv4 address.
-
-```bash
-sudo ufw allow from 192.168.50.10 to any port 22 proto tcp
-```
-
-The broader SSH access rule was removed.
-
-SSH connectivity from Server01 was successfully reverified.
-
-### Documented Firewall Baseline — October 23, 2026
-
-| Address Family | Protocol | Destination Port | Allowed Source |
-|---|---|---|---|
-| IPv4 | TCP | 22 | 192.168.50.10 |
-| IPv4 | TCP | 80 | 192.168.50.10 |
-| IPv6 | TCP | 80 | Anywhere (v6) |
-
-The IPv6 HTTP rule had a broader source scope than the corresponding IPv4 HTTP rule.
-
-No firewall rule modification was performed during the documented dual-stack configuration cleanup.
-
-IPv6 HTTP connectivity was verified successfully.
-
-IPv6 SSH connectivity was not established by those tests.
+The default incoming policy restricts unsolicited inbound traffic unless an applicable rule permits it.
 
 ### Firewall Inspection
 
@@ -407,323 +383,416 @@ sudo ufw status verbose
 sudo ufw status numbered
 ```
 
-These commands provide visibility into firewall status, default policies, and configured rules.
+These commands were used to inspect firewall state, default policies, and configured rules.
 
-The firewall baseline represents the configuration documented at the specified stage of the lab rather than every subsequent troubleshooting configuration.
+### Source-Restricted SSH Access
+
+Incoming IPv4 SSH access was restricted to the internal IPv4 address of Server01.
+
+```bash
+sudo ufw allow from 192.168.50.10 to any port 22 proto tcp
+```
+
+This permitted the designated management server to establish SSH connections to Server02.
+
+The source restriction reduced unnecessary SSH exposure compared with a general incoming TCP/22 allow rule.
+
+### HTTP Access
+
+HTTP firewall permissions were configured to maintain access to the Nginx service.
+
+The firewall configuration evolved during infrastructure development and subsequent IPv6 integration.
+
+The final documented dual-stack firewall inspection identified the following permissions:
+
+| Address Family | Service | Permitted Source |
+|---|---|---|
+| IPv4 | SSH — TCP/22 | 192.168.50.10 |
+| IPv4 | HTTP — TCP/80 | 192.168.50.10 |
+| IPv6 | HTTP — TCP/80 | Anywhere (v6) |
+
+The IPv6 HTTP permission was broader than the source-restricted IPv4 HTTP permission.
+
+Successful IPv6 HTTP connectivity demonstrated application availability but did not establish equivalent firewall restrictions across both address families.
+
+The broader IPv6 rule permits matching incoming IPv6 HTTP traffic from any source, subject to network reachability and other applicable controls.
+
+Further restriction of the IPv6 HTTP rule would require a separate authorized configuration change and subsequent verification.
+
+That additional hardening is not presented as completed work.
+
+### Firewall Rule Management
+
+```bash
+sudo ufw status numbered
+sudo ufw delete <rule-number>
+```
+
+The rule-number placeholder represents the currently selected firewall rule.
+
+Rule numbers can change after a rule is removed. The current rule list should therefore be inspected before performing additional numbered deletions.
+
+Required administrative connectivity should be verified before and after firewall modifications.
 
 ---
 
-## TCP Connectivity and Firewall Diagnostics
+## TCP Connectivity and Firewall Troubleshooting
 
-Controlled TCP/8080 exercises were performed to distinguish host reachability, firewall filtering, and application listener availability.
+Controlled TCP connectivity exercises were performed to distinguish firewall filtering, unavailable service listeners, and successful transport-layer connectivity.
 
-### Remote TCP Port Verification
+TCP/8080 was used as a temporary diagnostic port.
+
+### Diagnostic Tools
 
 ```bash
-nc -zv 192.168.50.20 8080
+nc -zv -w 3 192.168.50.20 8080
+sudo ss -lntp
+sudo ufw status verbose
 ```
 
-### Temporary TCP Listener
+| Tool | Diagnostic Purpose |
+|---|---|
+| nc | Test remote TCP connectivity |
+| ss | Inspect local listening sockets |
+| ufw | Inspect host-based firewall policy |
+| tcpdump | Observe packet-level behavior |
+
+### Condition 1 — Connection Timeout
+
+A TCP connection attempt timed out while traffic to the diagnostic port was not permitted by the applicable firewall configuration.
+
+The absence of a response was consistent with the controlled filtering condition.
+
+A timeout alone does not independently establish that a firewall is responsible.
+
+Other possible explanations include packet loss, routing problems, or an unavailable destination.
+
+### Condition 2 — Connection Refused
+
+A temporary source-restricted firewall permission was introduced:
+
+```bash
+sudo ufw allow from 192.168.50.10 to any port 8080 proto tcp
+```
+
+The connection attempt subsequently received a TCP reset under the documented condition in which no application was listening on TCP/8080.
+
+The absence of a listener was established through the controlled configuration and supporting diagnostics.
+
+A TCP reset alone does not establish whether a port is closed or traffic is being actively rejected by a firewall or another network component.
+
+### Condition 3 — Successful TCP Connection
+
+A temporary Netcat listener was used to establish a successful TCP connection.
+
+Representative listener command:
 
 ```bash
 nc -l 8080
 ```
 
-Local listener verification:
-
-```bash
-sudo ss -lntp
-```
-
-The original closed-port exercise returned:
-
-```text
-Connection refused
-```
-
-After a temporary Netcat listener was created, remote TCP connectivity succeeded.
+The successful connection demonstrated transport-layer connectivity to the temporary listener.
 
 The listener was independently verified using `ss`.
 
-After the listener was stopped, TCP/8080 returned to a refused state.
+It did not independently establish HTTP or another application protocol's functionality.
 
-### Firewall Filtering Investigation
+### Cleanup
 
-Additional controlled tests demonstrated the following conditions:
+The temporary diagnostic listener and firewall permission were removed following the controlled exercise.
 
-| Condition | Observed Behavior |
+The established service and firewall configuration was maintained.
+
+### Diagnostic Interpretation
+
+| Observed Result | Possible Explanation |
 |---|---|
-| Traffic silently dropped by UFW | Connection timeout |
-| Traffic permitted but no listener present | Connection refused |
-| Traffic permitted and listener present | Successful TCP connection |
+| Connection timeout | Silent filtering, packet loss, or another unanswered connection attempt |
+| Connection refused | No listening application or active rejection |
+| Successful connection | TCP connectivity established |
 
-A blocked TCP/8080 connection attempt was correlated with a UFW BLOCK event.
-
-The recorded firewall event included source address, destination address, destination port, protocol, and timestamp information.
-
-### Packet-Level Verification
-
-A representative tcpdump command for observing TCP/8080 traffic on Server02 is:
-
-```bash
-sudo tcpdump -i enp0s8 -nn 'tcp port 8080'
-```
-
-Packet analysis distinguished unanswered TCP SYN retransmissions from TCP reset responses.
-
-Temporary firewall permissions and diagnostic listeners were removed following their respective exercises.
-
-These foundational infrastructure activities are not counted as additional independent troubleshooting tickets.
+The exercise demonstrated why connectivity symptoms must be correlated with firewall policy, service listeners, and packet-level evidence.
 
 ---
 
-## Authentication and Firewall Log Analysis
+## Packet Capture and Network Diagnostics
 
-SSH journal entries and UFW logs were examined to distinguish authentication events from network filtering events.
+tcpdump was used to observe network traffic associated with connectivity and service troubleshooting.
 
-Documented diagnostic commands include:
+Representative capture commands:
 
 ```bash
-sudo journalctl -u ssh --since "10 minutes ago"
-sudo journalctl -u ssh | grep 'Failed password' | tail
-sudo journalctl -k | grep UFW | tail
+sudo tcpdump -ni enp0s8 icmp
+sudo tcpdump -ni enp0s8 arp
+sudo tcpdump -nni enp0s8 'tcp port 8080'
+sudo tcpdump -nni enp0s8 'host 192.168.50.10 and tcp port 80'
 ```
 
-The documented successful SSH authentication evidence included:
+These commands support inspection of:
 
-```text
-Accepted publickey
-User: labadmin
-Source: 192.168.50.10
-```
+- IPv4 ICMP connectivity.
+- ARP address resolution.
+- TCP connection attempts.
+- TCP resets and unanswered connection attempts.
+- HTTP traffic between the Linux servers.
 
-Older failed password authentication events involving `junior1` and source address `10.0.2.2` were also identified.
+Packet visibility depends on the selected interface, capture filter, observation interval, and capture point.
 
-Their timestamps established that they occurred at least five days earlier and were unrelated to the current security-hardening activity.
+### Verified Packet Capture Collection
 
-These historical events were not classified as evidence of an active security incident.
+| Capture Category | PCAP Files | Verified Packets |
+|---|---:|---:|
+| Foundational packet analysis | 7 | 46 |
+| Guided troubleshooting tickets | 11 | 608 |
+| **Total** | **18** | **654** |
 
-| Log Source | Evidence |
-|---|---|
-| SSH Journal | Authentication and SSH service events |
-| UFW Logs | Network traffic filtering events |
-| Nginx Access Log | HTTP requests and response codes |
-| Nginx Error Log | Recorded application warnings and errors |
+All 18 supplied PCAP files were checked for packet-record integrity and packet counts during the portfolio evidence audit.
 
-The investigation demonstrated the importance of correlating timestamps, usernames, source addresses, authentication methods, and event details.
+The original supplied captures were preserved without modification.
+
+### Historical HTTP Capture
+
+The original Linux documentation references a capture named `lab-http.pcap` and reports:
+
+- 10 matching captured packets.
+- 0 packets dropped by the kernel.
+
+The historical `lab-http.pcap` has not been established as identical to any subsequently supplied capture.
+
+These statistics remain historical observations and should not be attributed to another capture without supporting evidence.
+
+Historical tcpdump kernel-drop statistics cannot be independently reconstructed from the packet records in the supplied classic PCAP files.
+
+### Evidence Scope
+
+The verified captures support the documented foundational packet analysis exercises and guided troubleshooting tickets.
+
+Packet-record verification does not independently establish that every capture is suitable for unrestricted public distribution.
+
+The original captures are retained in the master evidence collection. Public repository availability should not be assumed from their inclusion in that collection.
+
+Detailed packet analysis and guided troubleshooting tickets are maintained in the separate Linux and Wireshark troubleshooting section.
 
 ---
 
-## Least Privilege and Account Security
+## Linux User and Group Administration
 
-Administrative and standard-user privileges were examined on Server02.
+Linux user identities, group memberships, and administrative authorization boundaries were examined.
 
-### User Privilege Verification
+The documented activities included:
 
-| Account | Documented Role |
-|---|---|
-| labadmin | Administrative account with sudo authorization |
-| junior1 | Standard account without sudo group membership |
-| www-data | Service account |
+- Inspecting the administrative account.
+- Inspecting a standard user account.
+- Inspecting service account information.
+- Creating an administrative group.
+- Assigning supplementary group membership.
+- Verifying user privileges.
 
-The `labadmin` account was confirmed to belong to the sudo group.
-
-Its administrative authorization was verified using:
+Representative inspection commands:
 
 ```bash
+id labadmin
+groups labadmin
 sudo -l
+getent passwd labadmin
+getent passwd junior1
+getent passwd www-data
 ```
 
-The `junior1` account was confirmed not to belong to the sudo group.
+### Administrative Group Configuration
 
-### Restricted System File Access
-
-Access to `/etc/shadow` was tested using standard and elevated privileges.
-
-| Access Context | Observed Result |
-|---|---|
-| Standard labadmin privileges | Permission denied |
-| Elevated sudo privileges | Successful access |
-
-The file was identified as belonging to:
-
-```text
-root:shadow
-```
-
-with restricted permissions.
-
-This demonstrated that an administrative user normally operates with standard-user privileges and elevates when authorized administrative access is required.
-
-No password hashes or credential contents are reproduced in this documentation.
-
----
-
-## Group-Based Access Control
-
-A dedicated administrative group was created:
-
-```text
-linuxadmins
-```
-
-The `labadmin` account was added as a supplementary member.
-
-A shared administrative directory was created:
-
-```text
-/srv/linuxadmin-share
-```
-
-### Documented Configuration Commands
+The `linuxadmins` group was created to support group-based access control.
 
 ```bash
 sudo groupadd linuxadmins
 sudo usermod -aG linuxadmins labadmin
+getent group linuxadmins
+```
+
+The `-aG` options append supplementary group membership without replacing existing supplementary memberships.
+
+A new login session may be required before updated group membership becomes effective.
+
+Group membership and sudo authorization are separate access-control mechanisms.
+
+---
+
+## File and Directory Access Control
+
+A restricted administrative directory was configured to demonstrate Linux ownership and permission management.
+
+### Administrative Directory
+
+```bash
 sudo mkdir /srv/linuxadmin-share
 sudo chown root:linuxadmins /srv/linuxadmin-share
 sudo chmod 770 /srv/linuxadmin-share
 ```
 
-### Initial Directory Permissions
+The documented permission configuration granted access to the directory owner and administrative group while denying access to other users.
 
-| Permission Category | Access |
+### Permission Interpretation
+
+| Identity | Permissions |
 |---|---|
-| Owner — root | Read, write, execute |
-| Group — linuxadmins | Read, write, execute |
-| Other Users | None |
+| Owner | Read, write, execute |
+| Group | Read, write, execute |
+| Others | None |
 
-A new SSH login was established so the administrative session would receive the updated supplementary group membership.
+For directories, execute permission controls traversal and access to entries when the applicable permissions allow it.
 
-Access testing confirmed:
+### Standard-User Access Verification
 
-| Account | File Creation Result |
-|---|---|
-| labadmin | Successful |
-| junior1 | Permission denied |
+```bash
+sudo -u junior1 touch /srv/linuxadmin-share/junior1-test.txt
+```
 
-### setgid Configuration
+The documented test demonstrated that the unauthorized standard user could not create a file in the restricted administrative directory.
 
-Initially, files created by `labadmin` inherited the user's primary group rather than the shared directory group.
-
-The directory was configured with setgid:
+### Group Ownership Inheritance
 
 ```bash
 sudo chmod g+s /srv/linuxadmin-share
 ```
 
-The resulting directory permissions were:
+The setgid bit was configured to make newly created files inherit the directory's group ownership.
 
-```text
-drwxrws--- root linuxadmins
-```
-
-Equivalent numeric permission mode:
+The resulting documented directory permission mode was:
 
 ```text
 2770
 ```
 
-Newly created files subsequently inherited the `linuxadmins` group.
+Group ownership inheritance does not automatically grant every group member write permission to newly created files.
 
-### umask Verification
+File creation permissions remain influenced by the creating application's requested permissions, the applicable umask, and any relevant access-control configuration.
 
-The current user umask was inspected:
+### umask and Permission Inspection
 
-```text
-0002
+```bash
+umask
+ls -ld /srv/linuxadmin-share
+ls -l /srv/linuxadmin-share/
 ```
 
-A newly created file displayed:
+The umask influences the initial permissions assigned to newly created files and directories.
 
-```text
--rw-rw-r--
+### Permission-Path Analysis
+
+```bash
+namei -l /srv/linuxadmin-share/setgid-test2.txt
 ```
 
-This demonstrated how umask influences the initial permissions assigned to newly created files.
+The `namei -l` command displays ownership and permissions for individual components of a filesystem path.
 
-### Permission-Path Troubleshooting
-
-Although a shared file included read permission for other users, `junior1` could not access it.
-
-The parent directory did not grant the account execute permission, preventing directory traversal.
-
-The `namei -l` command was used to inspect individual path components and identify the restrictive parent directory.
-
-This demonstrated that file permissions alone do not determine whether a user can access a file.
+This helps investigate access failures caused by parent-directory permissions rather than the target file's permissions alone.
 
 ---
 
-## Service Account and Password Security
+## Least-Privilege Security Verification
 
-Linux account information was inspected using the system account database.
+Administrative and standard-user authorization boundaries were examined to verify that privileged resources were not unnecessarily writable.
 
-### Login Shell Verification
+Representative inspection commands:
 
-| Account | Documented Login Shell |
-|---|---|
-| labadmin | /bin/bash |
-| junior1 | /bin/bash |
-| www-data | /usr/sbin/nologin |
-
-The `www-data` account provides a service identity without requiring a normal interactive login shell.
-
-### Password Status
-
-Both human user accounts displayed password status:
-
-```text
-P
+```bash
+find /srv/linuxadmin-share -type f -perm -002 -ls
+find /srv/linuxadmin-share -type d -perm -002 -ls
+find /srv/linuxadmin-share -perm 0777 -ls
 ```
 
-This indicated that usable passwords were set at the Linux account level.
+These commands inspect world-writable files, world-writable directories, and entries with the specified exact permission mode.
 
-The account-level password status was compared against the SSH configuration:
+They are targeted permission checks rather than a comprehensive filesystem security audit.
 
-```text
-PasswordAuthentication no
+### SSH Configuration Write-Access Test
+
+```bash
+sudo -u junior1 test -w /etc/ssh/sshd_config && echo "WRITABLE" || echo "NOT WRITABLE"
 ```
 
-Disabling SSH password authentication does not remove or lock the user's Linux account password.
+The documented access test examined whether the standard user could modify the main SSH server configuration file.
 
-The administrative account retained its authorized sudo capabilities.
+The result applies to the specified account and tested path.
 
-### Account Aging
-
-Password and account aging information was inspected for `junior1`.
-
-The documented results showed:
-
-| Attribute | Observed Result |
-|---|---|
-| Password Expiration | Never |
-| Account Expiration | Never |
-
-No expiration condition was preventing use of the account at the time of inspection.
-
-These values represent observed account settings rather than a recommended production password policy.
+It does not independently establish the permissions of every SSH configuration file or parent directory.
 
 ---
 
-## Login History Investigation
+## Account and Password Security
 
-Successful and failed-login history was examined using Linux authentication records.
+Linux account information and password status were examined to understand account-level security controls.
 
-Recent `labadmin` sessions originating from Server01 were identified.
+Representative commands:
 
-An active session displayed:
-
-```text
-still logged in
+```bash
+getent passwd labadmin
+getent passwd junior1
+getent passwd www-data
+sudo passwd -S labadmin
+sudo chage -l labadmin
 ```
 
-The failed-login history stored in the system's btmp database contained no recorded entries at the time of inspection.
+### Account Security Inspection
+
+The documented activities examined:
+
+- Account identity.
+- Group membership.
+- Home directory configuration.
+- Login shell configuration.
+- Password status.
+- Password aging information.
+- Administrative privileges.
+
+Disabling SSH password authentication does not remove the user's Linux account password.
+
+Password status and permitted remote authentication methods must be evaluated separately.
+
+### Service Account Security
+
+The `www-data` account was examined as part of the service security review.
+
+Its configured non-login shell demonstrated the distinction between a service identity and a normal interactive user account.
+
+---
+
+## Authentication Log Analysis
+
+Authentication records were examined to investigate successful and unsuccessful login activity.
+
+```bash
+who
+last -n 10
+sudo lastb -n 10
+sudo journalctl -u ssh --since "10 minutes ago"
+```
+
+### Public-Key Authentication Verification
+
+```bash
+sudo journalctl -u ssh --since "30 minutes ago" | grep 'Accepted publickey'
+```
+
+This command searches recent SSH service events for successful public-key authentication records.
+
+### Failed Password Authentication Inspection
+
+```bash
+sudo journalctl -u ssh | grep 'Failed password' | tail
+```
+
+The documented inspection identified historical failed password events in the SSH journal.
+
+Server02's btmp database contained no recorded entries at the time of inspection.
 
 However, older failed password events were present in the SSH journal.
 
 This demonstrated that different authentication logging sources can contain different information.
 
 An empty failed-login history does not independently establish that no authentication failures have occurred.
+
+Historical authentication events should not automatically be attributed to the current configuration or troubleshooting session.
 
 ---
 
@@ -759,6 +828,7 @@ The Linux Command Reference includes package-management commands such as:
 sudo apt update
 apt list --upgradable
 apt policy openssh-server
+sudo apt upgrade --simulate
 sudo apt upgrade
 ```
 
@@ -769,6 +839,8 @@ The simulation identified packages that would be upgraded or configured, includi
 After the actual upgrade, no remaining upgradable packages were reported by the documented package check.
 
 Ubuntu subsequently reported that a reboot was required.
+
+The absence of remaining available upgrades at the time of inspection does not independently establish that the system contains no security vulnerabilities.
 
 ---
 
@@ -834,6 +906,10 @@ The original lab documentation confirms:
 
 These checks demonstrated that the documented network connectivity and security controls remained operational following patching and reboot.
 
+The verification applies to the configuration and services tested during the documented maintenance activity.
+
+It does not establish the persistence of every configuration introduced during later stages of the lab.
+
 ---
 
 ## Process and Service Security Review
@@ -858,13 +934,15 @@ ss -lntp
 
 | Listening Address | Interpretation |
 |---|---|
-| 127.0.0.0/8 | IPv4 loopback |
+| 127.0.0.0/8 | IPv4 loopback range |
 | 0.0.0.0 | IPv4 wildcard listener |
 | [::] | IPv6 wildcard listener |
 
 A wildcard listener does not independently establish that the service is reachable from every remote system.
 
 Firewall policy, routing, and service configuration must also be considered.
+
+The loopback DNS listener does not independently establish that the system provides DNS service to remote hosts.
 
 ### Nginx Privilege Separation
 
@@ -881,6 +959,56 @@ This demonstrated process-level privilege separation within the web service.
 
 ---
 
+## Dual-Stack Service Verification
+
+IPv6 was subsequently integrated into the private Linux network alongside the established IPv4 configuration.
+
+The internal IPv6 addresses use Unique Local Address (ULA) space.
+
+| Server | Internal IPv6 Address |
+|---|---|
+| Ubuntu-Server01 | fd00:50::10/64 |
+| Ubuntu-Server02 | fd00:50::20/64 |
+
+The documented dual-stack validation included:
+
+- IPv4 interface addressing.
+- IPv6 interface addressing.
+- Bidirectional IPv4 ICMP reachability.
+- Bidirectional IPv6 ICMP reachability.
+- IPv4 HTTP connectivity.
+- IPv6 HTTP connectivity.
+- Persistent Netplan configuration.
+- Host-based firewall inspection.
+
+### Post-Configuration Connectivity Verification
+
+Following the documented Netplan cleanup, Server01 successfully reached Server02 using both address families.
+
+| Verification | Documented Result |
+|---|---|
+| IPv4 ICMP to Server02 | 4/4 replies, 0% packet loss |
+| IPv6 ICMP to Server02 | 4/4 replies |
+| IPv4 HTTP | Successful |
+| IPv6 HTTP | HTTP/1.1 200 OK |
+| Internal Interface | UP with IPv4 and IPv6 addresses |
+
+### Address-Family Security Considerations
+
+IPv6 HTTP connectivity was successfully verified.
+
+IPv6 SSH connectivity was not established by the documented dual-stack tests.
+
+The observed IPv6 HTTP firewall permission was broader than the source-restricted IPv4 HTTP permission.
+
+Equivalent application availability does not necessarily indicate equivalent security policy across IPv4 and IPv6.
+
+IPv4 uses ARP for local address resolution, while IPv6 uses ICMPv6 Neighbor Discovery.
+
+A successful connectivity test using one address family does not independently establish that the other address family, its firewall rules, or its application listener is operational.
+
+---
+
 ## Layered Service Troubleshooting
 
 The following diagnostic framework summarizes the techniques practiced throughout the lab.
@@ -890,6 +1018,7 @@ The following diagnostic framework summarizes the techniques practiced throughou
 | Network Interfaces | ip addr, ip link | Interface state and addressing |
 | Routing | ip route, ip route get | Routing table and selected network path |
 | Network Reachability | ping | IPv4 and IPv6 reachability |
+| Neighbor Resolution | ip neigh | IPv4 and IPv6 neighbor information |
 | Hostname Resolution | getent hosts | System hostname resolution |
 | Transport Connectivity | nc | Remote TCP port accessibility |
 | Listening Sockets | ss | Local service listeners |
@@ -925,6 +1054,7 @@ This framework provides a structured troubleshooting reference rather than an ad
 - TCP connectivity diagnostics.
 - Packet-level network troubleshooting.
 - Dual-stack HTTP connectivity verification.
+- IPv4 and IPv6 firewall policy interpretation.
 - Linux user and group administration.
 - Group-based access control.
 - File and directory permission management.
@@ -940,14 +1070,18 @@ This framework provides a structured troubleshooting reference rather than an ad
 
 ## Source Documentation
 
-This reference is based on the original Homelab 2 Linux documentation:
+This reference is based on the corrected Homelab 2 Linux documentation:
 
 - `Linux_Primary_Lab_Document_FINAL.docx`
 - `Linux_Command_Reference_FINAL.docx`
 
+The verified packet capture collection provides additional supporting evidence for the documented foundational packet analysis exercises and guided troubleshooting tickets.
+
 Representative command examples are distinguished from specifically documented execution and observed results.
 
 The activities were performed within a controlled homelab environment and are not presented as production infrastructure incidents.
+
+Historical infrastructure troubleshooting exercises are not counted as additional completed independent troubleshooting tickets.
 
 ---
 
@@ -962,24 +1096,26 @@ The activities were performed within a controlled homelab environment and are no
 
 ## Status
 
-**Network Services Deployment:** Completed
-
-**SSH Remote Administration:** Verified
-
-**SSH Public-Key Authentication:** Verified
-
-**SSH Security Hardening:** Completed
-
-**Secure File Transfer:** Verified
-
-**IPv4 and IPv6 HTTP Connectivity:** Verified
-
-**Host-Based Firewall Configuration:** Completed
-
-**Least-Privilege Access Control:** Configured and tested
-
-**Package Updates and Reboot Verification:** Completed
-
-**Service and Security Diagnostics:** Completed
+| Activity | Status |
+|---|---|
+| Network Services Deployment | Completed |
+| IPv4 SSH Remote Administration | Verified |
+| SSH Public-Key Authentication | Verified |
+| Documented SSH Security Hardening | Completed |
+| Secure File Transfer | Verified |
+| IPv4 HTTP Connectivity | Verified |
+| IPv6 HTTP Connectivity | Verified |
+| IPv6 SSH Connectivity | Not established by documented tests |
+| Host-Based Firewall Configuration | Completed |
+| Equivalent IPv4 and IPv6 HTTP Source Restrictions | Not established |
+| Least-Privilege Access Control | Configured and tested |
+| Package Updates and Reboot Verification | Completed |
+| Service and Security Diagnostics | Completed |
+| Supplied PCAP Record Verification | Completed |
+| Six Independent Linux and Wireshark Tickets | Deferred |
 
 These activities establish the service administration and security foundation for subsequent Linux and Wireshark troubleshooting tickets.
+
+The six independent Linux and Wireshark troubleshooting tickets remain deferred as of December 7, 2026.
+
+Completed infrastructure configuration, foundational exercises, and guided troubleshooting activities are not represented as completed independent tickets.
