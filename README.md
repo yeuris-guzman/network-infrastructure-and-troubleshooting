@@ -1021,22 +1021,19 @@ The Cisco environment uses Cisco Packet Tracer rather than physical enterprise n
 
 The Linux and Cisco environments operate separately.
 
-Guided troubleshooting tickets represent completed structured learning exercises.
+Guided troubleshooting tickets represent completed structured learning exercises. Independent troubleshooting tickets will be documented separately as they are completed.
 
-Independent troubleshooting tickets are documented separately as they are completed.
-
-The project does not represent professional production infrastructure administration, commercial enterprise network deployment, or professional incident response engagements.
+The project demonstrates practical technical skills developed through hands-on infrastructure configuration, network diagnostics, service administration, packet analysis, and structured troubleshooting rather than professional production infrastructure administration.
 
 Packet capture findings are interpreted within the scope of the available capture data and correlated system information.
 
 Successful remediation verification establishes the observed restoration of the tested functionality rather than comprehensive validation of infrastructure security, performance, or reliability.
 
-Original packet capture files remain unmodified.
+Original packet capture files remain unmodified to preserve the integrity of the supporting network evidence.
 
-Technical evidence verification does not independently establish that every capture is suitable for unrestricted public disclosure.
+Supporting technical documentation, troubleshooting tickets, screenshots, and packet captures are organized throughout the repository.
 
-The corrected technical source documentation and screenshot descriptions have undergone technical review.
+This repository will continue to evolve as additional independent troubleshooting tickets, infrastructure projects, monitoring capabilities, and automation solutions are developed.
 
-Final supporting evidence placement and GitHub publication verification remain pending.
+Future technical development objectives are outlined in the [IT Homelab Development Roadmap](future-homelab-roadmap/README.md).
 
-The repository will continue to be maintained as additional troubleshooting tickets, verified evidence, and technical documentation are completed.
